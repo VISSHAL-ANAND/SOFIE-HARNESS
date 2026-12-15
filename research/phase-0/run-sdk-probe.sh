@@ -7,13 +7,55 @@ for cmd in git bun python3 unshare ip timeout; do
   command -v "$cmd" >/dev/null || { echo "BLOCKED: missing $cmd" >&2; exit 2; }
 done
 [[ $(bun --version) == 1.4.4 ]] || { echo "BLOCKED: upstream requires Bun 1.4.4" >&2; exit 2; }
-# Fail closed if a private network namespace cannot be created.
-unshare --user --map-root-user --net -- bash -c 'ip link set lo up' || { echo "BLOCKED: loopback-only network namespace unavailable" >&2; exit 2; }
+# Explicit opt-in for hosts that prohibit unprivileged user namespaces.
+mode=unprivileged
+if [[ ${1:-} == --sudo-net ]]; then mode=sudo; shift; fi
+[[ $# -le 1 ]] || { echo "Usage: $0 [--sudo-net] [clean-opencode-checkout]" >&2; exit 2; }
+(( EUID != 0 )) || { echo "BLOCKED: run this script as your normal user, not root" >&2; exit 2; }
+caller_uid=$(id -u)
+caller_gid=$(id -g)
+if [[ $mode == sudo ]]; then
+  for cmd in sudo setpriv; do
+    command -v "$cmd" >/dev/null || { echo "BLOCKED: missing $cmd" >&2; exit 2; }
+  done
+fi
 work=$(mktemp -d)
 probe=''
 cleanup() { if [[ -n "$probe" ]]; then rm -f -- "$probe"; fi; rm -rf -- "$work"; }
 trap cleanup EXIT
 mkdir -p "$work/home"
+# Only the network setup runs with elevated privileges. Drop UID, GID,
+# supplementary groups and capabilities before any research code executes.
+run_isolated() {
+  local -a clean_env=(/usr/bin/env -i PATH="$PATH" HOME="$work/home"
+    XDG_CONFIG_HOME="$work/home/.config" XDG_DATA_HOME="$work/home/.local/share"
+    XDG_CACHE_HOME="$work/home/.cache" XDG_STATE_HOME="$work/home/.local/state" CI=1)
+  if [[ $mode == sudo ]]; then
+    sudo -- /usr/bin/unshare --net -- /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin /bin/bash -euc '
+      ip link set lo up
+      uid=$1; gid=$2; shift 2
+      exec /usr/bin/setpriv --reuid "$uid" --regid "$gid" --clear-groups --no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all -- "$@"
+    ' bash "$caller_uid" "$caller_gid" "${clean_env[@]}" "$@"
+  else
+    "${clean_env[@]}" unshare --user --map-root-user --net -- /bin/bash -euc '
+      ip link set lo up
+      exec "$@"
+    ' bash "$@"
+  fi
+}
+# Check isolation before downloading or executing dependencies.
+run_isolated /bin/bash -euo pipefail -c '
+  links=$(ip -o link show | cut -d: -f2 | tr -d " ")
+  routes=$(ip route show)
+  routes6=$(ip -6 route show default)
+  [[ $links == lo && -z $routes && -z $routes6 ]]
+  if [[ $1 == sudo ]]; then
+    [[ $(id -u) == "$2" && $(id -g) == "$3" && $(id -u) != 0 ]]
+    grep -Eq "^NoNewPrivs:[[:space:]]+1$" /proc/self/status
+    grep -Eq "^CapEff:[[:space:]]+0+$" /proc/self/status
+  fi
+  echo "Network isolation preflight passed (mode=$1; uid=$(id -u))"
+' bash "$mode" "$caller_uid" "$caller_gid" || { echo "BLOCKED: isolated network or privilege-drop preflight failed" >&2; exit 2; }
 checkout=${1:-"$work/opencode"}
 if [[ ! -e "$checkout" ]]; then
   env -i PATH="$PATH" HOME="$work/home" GIT_TERMINAL_PROMPT=0 git clone --depth 1 --branch v2.5.1 --single-branch https://github.com/anomalyco/opencode.git "$checkout"
@@ -27,9 +69,7 @@ echo "Upstream: $pin; Bun: $(bun --version); Python: $(python3 --version)"
 probe=$(mktemp --suffix=.ts "$checkout/packages/sdk/test/sofie-probe-XXXXXX")
 cp -- "$root/research/phase-0/sdk_probe.ts" "$probe"
 # Only loopback is available inside the namespace. The host environment is cleared.
-env -i PATH="$PATH" HOME="$work/home" XDG_CONFIG_HOME="$work/home/.config" XDG_DATA_HOME="$work/home/.local/share" XDG_CACHE_HOME="$work/home/.cache" XDG_STATE_HOME="$work/home/.local/state" CI=1 \
-  unshare --user --map-root-user --net -- bash -euo pipefail -c '
-    ip link set lo up
+run_isolated /bin/bash -euo pipefail -c '
     python3 "$1" --self-test
     python3 "$1" --port 8765 &
     mock=$!
