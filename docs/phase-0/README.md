@@ -12,9 +12,9 @@ Started: 2026-12-15. Status: IN PROGRESS. Scope: research, isolated experiments 
 | P0.4 | SOFIE model qualification | Authorized endpoint inventory, protocol and capability probes, context limits, quantization, throughput, error and tool-call rates | Blocked on model access/details |
 | P0.5 | Baseline | Pinned unmodified OpenCode, same approved SOFIE models, locked task set and independent tests, repeated measurements | Pending P0.4 |
 | P0.6 | Architecture decision | Plugin vs embedded SDK vs minimal fork tested with executable prototypes; maintenance and security tradeoffs | Pending |
-| P0.7 | Master spec | Requirement IDs, analysis, design, task DAG, threat model, acceptance criteria, traceability and review | Pending |
+| P0.7 | Master spec | Requirement IDs, analysis, design, task DAG, threat model, acceptance criteria, traceability and review | [Draft authored](../spec/README.md); approval pending P0.1–P0.6 |
 
-Read [P0.1 initial audit](opencode-audit.md). Use this file as the status ledger. Record exact source revision and evidence for every claimed finding. Mark an untested claim as a hypothesis, not PASS.
+Read [P0.1 initial audit](opencode-audit.md), [execution lifecycle](opencode-execution-lifecycle.md), [provider audit](opencode-model-provider-audit.md) and [SDK/plugin audit](opencode-sdk-plugin-audit.md). Current operator-reported SDK setup: loopback-only preflight passed as UID 1000, pinned upstream cloned, Bun 1.4.4 dependency installation in progress; no runtime assertion result received. See the [research runner](../../research/phase-0/README.md). Use this file as the status ledger. Record exact source revision and evidence for every claimed finding. Mark an untested claim as a hypothesis, not PASS.
 
 ## Research method
 
