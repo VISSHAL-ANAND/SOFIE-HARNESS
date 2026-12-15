@@ -1,0 +1,51 @@
+# Phase 0 — SDK integration experiments
+
+## Start here
+
+Run on a disposable, credential-free Linux development machine or VM with approved access to GitHub and the package registry. Prerequisites: git, Python 3, Bun 1.4.4 (pinned by upstream), GNU coreutils, util-linux unshare, iproute2 and enabled user/network namespaces. Do not use your normal institutional credentials or production workspace.
+
+From this repository:
+
+```bash
+bash research/phase-0/run-sdk-probe.sh
+```
+
+The runner checks the exact OpenCode v2.5.1 commit, uses a temporary checkout by default, installs locked dependencies, creates a loopback-only network namespace, self-tests the mock fixture, starts it, then runs the SDK probe with an explicit persistent SQLite file. The optional first argument is a clean, disposable checkout at the pinned revision. The default checkout and temporary evidence database are removed on exit; preserve the terminal output outside the temporary directory for research evidence.
+
+To record output with its exit status in Bash:
+
+```bash
+set -o pipefail
+bash research/phase-0/run-sdk-probe.sh 2>&1 | tee sdk-probe.log
+```
+
+Never commit raw logs until sanitized. The isolated namespace restricts IP networking during inference; it is not filesystem/tenant isolation or a production sandbox. Dependency installation uses network access and can execute upstream code; use a disposable environment. If prerequisites or isolation fail, stop rather than remove the guard. This runner does not run the complete upstream test suite.
+
+## Expected output if successful (NOT observed yet)
+
+Each probe prints a JSON PASS record only after its assertion succeeds:
+
+- E02-catalog: approved mock model appears in the SDK catalog.
+- E02-http-explicit: explicit selection returns MOCK_READY through the native compatible provider.
+- E02-http-default: configured default returns MOCK_READY.
+- E01-persistence-reopen: session remains available after closing and reopening the embedded host with the same database.
+- E03-tool-round-trip: registered echo tool receives hello exactly once in this normal successful scenario; durable tool success, final MOCK_TOOL_DONE and execution success are observed.
+
+An exception, timeout or nonzero exit is not a pass. The experiment is exploratory: actual SDK API compatibility, permissions, readiness, tool behavior, and persistence require runtime validation. No claim of exactly-once behavior under crashes, strict provider catalog exclusivity or production security is made.
+
+## Actual verification — 2026-12-15
+
+- Re-ran existing mock_provider.py self-tests: 7/7 passed, 0.530 seconds, Python 3.13.5.
+- Mock file SHA-256: f6ba1eaa1b3eb83a3b0bae38236380ce2ef25309b6d20b47ca0e7b242bf49603; Git blob 37f96812ff532ab6170ba83a3ef46cd1c686ef0c.
+- Runner shell syntax: bash -n passed.
+- Runner invocation: BLOCKED: missing bun; exit 2. No SDK assertion executed.
+- GitHub DNS failed in the available execution environment; no upstream dependency installation or typecheck.
+- SDK probe SHA-256: 3c6262d0ee5ab94f49bcc281def9197c9da3a6279205533463869240175d633d; Git blob fec4eadda7ceb81323bb5d89bf50396bb4454b36.
+- Runner SHA-256: 6bc2400a44cf1d518654adda0d9019381d3a0342ea835e817b24767048962565; Git blob 8224d96d5734f31bda0ddae4b2ac902bcc83666c.
+- Both new files were read back from main and matched their local Git blob hashes.
+
+## Live SOFIE qualification
+
+Do not put real keys into the mock experiment, GitHub source, logs, or chat. For P0.4, first obtain authorized endpoint details: exact model IDs, API protocol/base URL, revision and quantization, context/output limits, and request quotas. Use a scoped temporary credential via local environment or an approved secret store only when the live test is prepared. Rotate it afterward if institutional policy requires it. No live SOFIE calls have been made.
+
+P0.1 remains open. See [SDK audit](../../docs/phase-0/opencode-sdk-plugin-audit.md) for remaining upstream tests and extension-boundary experiments.
