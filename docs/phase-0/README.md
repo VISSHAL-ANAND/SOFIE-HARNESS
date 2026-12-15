@@ -1,0 +1,30 @@
+# Phase 0 — Research and architecture validation
+
+Started: 2026-12-15. Status: IN PROGRESS. Scope: research, isolated experiments and specifications only; no production feature development.
+
+## Work breakdown and gates
+
+| ID | Work | Evidence required | Status |
+|---|---|---|---|
+| P0.1 | OpenCode source audit | Immutable revision, call graph, extension contracts, licensing, security boundaries, runnable smoke test | Started |
+| P0.2 | Kiro capability mapping | All seven required groups mapped to reuse/extend/build; observable acceptance scenarios | Pending |
+| P0.3 | Related work | Primary sources, comparison, hypotheses and limitations; no unverified novelty claims | Pending |
+| P0.4 | SOFIE model qualification | Authorized endpoint inventory, protocol and capability probes, context limits, quantization, throughput, error and tool-call rates | Blocked on model access/details |
+| P0.5 | Baseline | Pinned unmodified OpenCode, same approved SOFIE models, locked task set and independent tests, repeated measurements | Pending P0.4 |
+| P0.6 | Architecture decision | Plugin vs embedded SDK vs minimal fork tested with executable prototypes; maintenance and security tradeoffs | Pending |
+| P0.7 | Master spec | Requirement IDs, analysis, design, task DAG, threat model, acceptance criteria, traceability and review | Pending |
+
+Read [P0.1 initial audit](opencode-audit.md). Use this file as the status ledger. Record exact source revision and evidence for every claimed finding. Mark an untested claim as a hypothesis, not PASS.
+
+## Research method
+
+- Inspect upstream source and tests at a pinned release; distinguish source inspection from documentation and executed evidence.
+- Prefer extensions where they can satisfy enforceable requirements; fork only where a demonstrated limitation warrants it.
+- Compare Kiro behavior from public documentation. Do not assume access to proprietary implementation.
+- Benchmark unmodified OpenCode against changes using the identical SOFIE model/version/quantization, task inputs, token and time budgets, tool permissions, environments, and independent evaluator. Separate tuning and holdout tasks. Use repeated paired runs, report variability and failures, and log every attempted run.
+- Primary outcome: independently verified task completion. Secondary outcomes: token consumption, wall time, tool failures, recovery, spec coverage and safety violations. Report resource constraints and tradeoffs; set quantitative targets after baseline and before final evaluation.
+- No external LLM fallback in runtime or benchmark execution. Any external development assistance must not be confused with SOFIE-only evaluation.
+
+## Phase exit
+
+All seven work items have reviewed evidence; approved model inventory and policy boundaries are known; baseline is reproducible; architecture is justified by tests; master spec covers all seven capability groups; risks and unresolved issues are explicitly documented. Stop before Phase 1 if an essential gate fails. No live keys, private code, or raw sensitive logs in Git.
