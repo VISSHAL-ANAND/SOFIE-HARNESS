@@ -21,6 +21,18 @@ bash research/phase-0/run-sdk-probe.sh 2>&1 | tee sdk-probe.log
 
 Never commit raw logs until sanitized. The isolated namespace restricts IP networking during inference; it is not filesystem/tenant isolation or a production sandbox. Dependency installation uses network access and can execute upstream code; use a disposable environment. If prerequisites or isolation fail, stop rather than remove the guard. This runner does not run the complete upstream test suite.
 
+## Ubuntu/AppArmor compatibility — 2026-12-15
+
+The operator confirmed Bun 1.4.4, `kernel.apparmor_restrict_unprivileged_userns = 1`, and that ordinary unshare fails at uid_map. A manual sudo network namespace test succeeded with only lo and no IPv4 routes.
+
+For that host use:
+
+```bash
+bash research/phase-0/run-sdk-probe.sh --sudo-net
+```
+
+Do not sudo the whole script or disable AppArmor. The opt-in mode uses sudo only for namespace/loopback setup, then setpriv drops UID/GID to the invoking user, clears groups and capabilities and sets no-new-privileges before research execution. The preflight checks interface names, routes, identity and capability state. Privilege-drop flags were separately tested in the development container; the revised full runner has not yet executed on the operator's system. No SDK result claimed. Runner revision: f0e758cdfa2fd453e93b59d8d113a0d0628c044e; the hashes below describe the earlier runner version.
+
 ## Expected output if successful (NOT observed yet)
 
 Each probe prints a JSON PASS record only after its assertion succeeds:
