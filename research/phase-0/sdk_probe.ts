@@ -1,0 +1,92 @@
+// Phase 0 experiment only. Copy into pinned OpenCode packages/sdk/test/ before running.
+import assert from "node:assert/strict"
+import { mkdir, mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { OpenCode } from "../src"
+
+const baseURL = "http://127.0.0.1:8765/v1"
+const model = { providerID: "sofie-mock", id: "sofie-mock" }
+const root = await mkdtemp(join(tmpdir(), "sofie-sdk-probe-"))
+const workspace = join(root, "workspace")
+const config = join(root, "config")
+await mkdir(workspace)
+await mkdir(config)
+const calls: Array<{ sessionID: string; value: unknown }> = []
+const plugin: NonNullable<OpenCode.CreateOptions["plugins"]>[number] = {
+  id: "sofie-research-echo",
+  async setup(ctx) {
+    const registration = await ctx.tool.transform((editor) => {
+      editor.add({
+        name: "probe_echo",
+        description: "Echo the supplied value; research fixture only.",
+        input: { type: "object", properties: { value: { type: "string" } }, required: ["value"], additionalProperties: false },
+        async execute(input, context) {
+          const value = (input as { value: string }).value
+          calls.push({ sessionID: context.sessionID, value })
+          return { content: value }
+        },
+      })
+    })
+    return () => registration.dispose()
+  },
+}
+const options: OpenCode.CreateOptions = {
+  config: {
+    directory: config, project: false, global: false, claude: false,
+    content: JSON.stringify({
+      model: "sofie-mock/sofie-mock",
+      providers: { "sofie-mock": {
+        package: "@opencode/ai/providers/openai-compatible",
+        settings: { baseURL, apiKey: "mock-only" },
+        models: { "sofie-mock": { capabilities: { tools: true }, limit: { context: 32768, output: 1024 } } },
+      } },
+    }),
+  },
+  models: { fetch: false },
+  fs: { filewatcher: false },
+  database: { path: join(root, "sessions.sqlite") },
+  events: { persist: true },
+  plugins: [plugin],
+}
+const pass = (id: string) => console.log(JSON.stringify({ probe: id, status: "PASS" }))
+let sdk: OpenCode.Interface | undefined
+try {
+  sdk = await OpenCode.create(options)
+  const deadline = Date.now() + 15000
+  while (true) {
+    const models = await sdk.model.list({ location: { directory: workspace } })
+    if (models.data.some((m) => m.providerID === model.providerID && m.id === model.id)) break
+    assert(Date.now() < deadline, "mock model not ready")
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  pass("E02-catalog")
+  for (const selection of ["explicit", "default"] as const) {
+    const result = await sdk.experimental.generate.text({ prompt: "Say ready", ...(selection === "explicit" ? { model } : {}) })
+    assert.equal(result.text, "MOCK_READY")
+    pass(`E02-http-${selection}`)
+  }
+  const session = await sdk.sessions.create({ location: { directory: workspace }, model, title: "Mock probe", agent: "build", permissions: [{ action: "probe_echo", resource: "*", effect: "allow" }] })
+  const selected = await sdk.sessions.get({ sessionID: session.id })
+  assert.equal(selected.id, session.id)
+  await sdk.close()
+  sdk = undefined
+  sdk = await OpenCode.create(options)
+  assert.equal((await sdk.sessions.get({ sessionID: session.id })).id, session.id)
+  pass("E01-persistence-reopen")
+  await sdk.sessions.prompt({ sessionID: session.id, text: "Call probe_echo with value hello, then finish." })
+  let finished = false
+  let toolSuccess = false
+  let finalText = false
+  for await (const event of sdk.experimental.session.log({ sessionID: session.id, follow: true })) {
+    if (event.type === "session.tool.success") toolSuccess = true
+    if (event.type === "session.text.ended" && event.data.text.includes("MOCK_TOOL_DONE")) finalText = true
+    if (event.type === "session.execution.failed" || event.type === "session.execution.interrupted") throw new Error(event.type)
+    if (event.type === "session.execution.succeeded") { finished = true; break }
+  }
+  assert(finished && toolSuccess && finalText, "expected completed tool feedback loop")
+  assert.deepEqual(calls.filter((c) => c.sessionID === session.id), [{ sessionID: session.id, value: "hello" }])
+  pass("E03-tool-round-trip")
+} finally {
+  try { await sdk?.close() } finally { await rm(root, { recursive: true, force: true }) }
+}
