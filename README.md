@@ -30,7 +30,7 @@ Phase 0 — Research and architecture validation (started 2026-12-15). No produc
 
 Research sequence: charter → pinned OpenCode audit → Kiro capability gap analysis → literature review → SOFIE model qualification → controlled baseline → architecture decision and master specification.
 
-See [Phase 0 research plan](docs/phase-0/README.md) and [initial OpenCode audit](docs/phase-0/opencode-audit.md) as they are added.
+See the [master project plan and specification (draft)](docs/spec/README.md), [Phase 0 research plan](docs/phase-0/README.md) and [initial OpenCode audit](docs/phase-0/opencode-audit.md). The draft has 70 requirements, 70 acceptance cases and 49 delivery tasks; approval remains gated on research.
 
 ## References
 
