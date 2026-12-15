@@ -33,11 +33,31 @@ bash research/phase-0/run-sdk-probe.sh --sudo-net
 
 Do not sudo the whole script or disable AppArmor. The opt-in mode uses sudo only for namespace/loopback setup, then setpriv drops UID/GID to the invoking user, clears groups and capabilities and sets no-new-privileges before research execution. The preflight checks interface names, routes, identity and capability state. Privilege-drop flags were separately tested in the development container; the revised full runner has not yet executed on the operator's system. No SDK result claimed. Runner revision: f0e758cdfa2fd453e93b59d8d113a0d0628c044e; the hashes below describe the earlier runner version.
 
-## Expected output if successful (NOT observed yet)
+## First actual OpenCode run — 2026-12-15 (operator-reported)
+
+Observed on Linux x64, Bun 1.4.4, Python 3.14.4, pinned upstream commit d98c6c183c72d0f9aa66108721b2a27c04936df2:
+- Network isolation preflight PASS (mode=sudo, UID 1000).
+- Dependency install completed: 1565 packages, 881.03s. Registry retry, platform and obsolete patch warnings; 3 postinstall scripts blocked by Bun. Do not trust all scripts indiscriminately.
+- Mock self-tests 7/7 PASS in 0.527s. Python HTTPError cleanup ResourceWarning, not a test failure.
+- E02-catalog PASS (workspace catalog).
+- First explicit stateless generation FAILED with ModelNotFoundError: sofie-mock/sofie-mock. No HTTP generation success, session reopen or tool round-trip result observed. The failure is not evidence that SOFIE models are incompatible, and no live model was used.
+
+Source trace: [stateless generate handler](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/server/src/handlers/generate.ts#L22-L35) resolves from Global.Service.config; [model list handler](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/server/src/handlers/model.ts) uses location-scoped Model.Service; [server routes](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/server/src/routes.ts#L196-L218) map config.directory to global configuration. Original probe checked workspace location only. This is a verified probe coverage mismatch, and a plausible cause, not proven root cause. The revision writes explicit mock config file, checks workspace and global catalogs independently, and asserts global default before generation. Removed unsupported config.global option (see server options). Probe revision a6a1ac3ab25c7ccd06ed3bbac27af6e6050ff11e; readback matched. Not yet executed/typechecked.
+
+For iterative debugging use a dedicated disposable checkout outside the SOFIE repository:
+
+```bash
+bash research/phase-0/run-sdk-probe.sh --sudo-net "$HOME/sofie-opencode-v2.5.1"
+```
+
+The previous temp checkout was scheduled for cleanup by the EXIT trap, so first persistent run may need a full clone/install. Runner revision 54f67c832fc535620498d83a89da37fe1b0d0cbb retains explicitly supplied checkout and records successful installation identity in its Git metadata. Later runs reuse existing node_modules only when marker matches exact pinned commit and Bun version; this is a convenience, not dependency integrity attestation. Use only a dedicated trusted disposable checkout, never production sources. If dependencies become suspect, delete its install marker and reinstall in that checkout. The isolated test guard remains mandatory.
+
+## Expected output if successful (not yet fully observed)
 
 Each probe prints a JSON PASS record only after its assertion succeeds:
 
-- E02-catalog: approved mock model appears in the SDK catalog.
+- E02-catalog-workspace and E02-catalog-global: approved mock model appears in both relevant catalogs.
+- E02-default-selection: global default matches the mock provider and model.
 - E02-http-explicit: explicit selection returns MOCK_READY through the native compatible provider.
 - E02-http-default: configured default returns MOCK_READY.
 - E01-persistence-reopen: session remains available after closing and reopening the embedded host with the same database.
