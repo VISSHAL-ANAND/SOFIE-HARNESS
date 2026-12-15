@@ -1,6 +1,6 @@
 // Phase 0 experiment only. Copy into pinned OpenCode packages/sdk/test/ before running.
 import assert from "node:assert/strict"
-import { mkdir, mkdtemp, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { OpenCode } from "../src"
@@ -31,18 +31,17 @@ const plugin: NonNullable<OpenCode.CreateOptions["plugins"]>[number] = {
     return () => registration.dispose()
   },
 }
+const configFile = join(config, "opencode.json")
+await writeFile(configFile, JSON.stringify({
+  model: "sofie-mock/sofie-mock",
+  providers: { "sofie-mock": {
+    package: "@opencode/ai/providers/openai-compatible",
+    settings: { baseURL, apiKey: "mock-only" },
+    models: { "sofie-mock": { capabilities: { tools: true }, limit: { context: 32768, output: 1024 } } },
+  } },
+}))
 const options: OpenCode.CreateOptions = {
-  config: {
-    directory: config, project: false, global: false, claude: false,
-    content: JSON.stringify({
-      model: "sofie-mock/sofie-mock",
-      providers: { "sofie-mock": {
-        package: "@opencode/ai/providers/openai-compatible",
-        settings: { baseURL, apiKey: "mock-only" },
-        models: { "sofie-mock": { capabilities: { tools: true }, limit: { context: 32768, output: 1024 } } },
-      } },
-    }),
-  },
+  config: { directory: config, project: false, claude: false, file: configFile },
   models: { fetch: false },
   fs: { filewatcher: false },
   database: { path: join(root, "sessions.sqlite") },
@@ -53,14 +52,23 @@ const pass = (id: string) => console.log(JSON.stringify({ probe: id, status: "PA
 let sdk: OpenCode.Interface | undefined
 try {
   sdk = await OpenCode.create(options)
-  const deadline = Date.now() + 15000
-  while (true) {
-    const models = await sdk.model.list({ location: { directory: workspace } })
-    if (models.data.some((m) => m.providerID === model.providerID && m.id === model.id)) break
-    assert(Date.now() < deadline, "mock model not ready")
-    await new Promise((resolve) => setTimeout(resolve, 100))
+  // Stateless generate.text uses Global.Service.config, not the session workspace.
+  // Await both catalogs independently; a visible workspace model alone proves nothing
+  // about readiness of the global generation service.
+  for (const [label, directory] of [["workspace", workspace], ["global", config]] as const) {
+    const deadline = Date.now() + 30000
+    while (true) {
+      const models = await sdk.model.list({ location: { directory } })
+      if (models.data.some((m) => m.providerID === model.providerID && m.id === model.id)) break
+      assert(Date.now() < deadline, `mock model not ready in ${label} catalog`)
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    pass(`E02-catalog-${label}`)
   }
-  pass("E02-catalog")
+  const selectedDefault = await sdk.model.default({ location: { directory: config } })
+  assert.equal(selectedDefault.data?.providerID, model.providerID, "global default provider mismatch")
+  assert.equal(selectedDefault.data?.id, model.id, "global default model mismatch")
+  pass("E02-default-selection")
   for (const selection of ["explicit", "default"] as const) {
     const result = await sdk.experimental.generate.text({ prompt: "Say ready", ...(selection === "explicit" ? { model } : {}) })
     assert.equal(result.text, "MOCK_READY")
