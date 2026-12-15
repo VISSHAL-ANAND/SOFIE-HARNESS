@@ -65,7 +65,16 @@ checkout=$(cd -- "$checkout" && pwd)
 [[ -z $(git -C "$checkout" status --porcelain) ]] || { echo "BLOCKED: checkout is not clean" >&2; exit 2; }
 echo "Upstream: $pin; Bun: $(bun --version); Python: $(python3 --version)"
 # Dependency setup may use the network; no user credentials or external inference.
-(cd "$checkout" && env -i PATH="$PATH" HOME="$work/home" CI=1 bun install --frozen-lockfile)
+# An explicitly supplied disposable checkout survives retries. Reuse only a
+# previously successful install for this exact pin and Bun version.
+install_marker="$(git -C "$checkout" rev-parse --absolute-git-dir)/sofie-research-install"
+install_identity="$pin:bun-$(bun --version)"
+if [[ -f "$install_marker" && -d "$checkout/node_modules" && $(cat "$install_marker") == "$install_identity" ]]; then
+  echo "Reusing previously installed research dependencies"
+else
+  (cd "$checkout" && env -i PATH="$PATH" HOME="$work/home" CI=1 bun install --frozen-lockfile)
+  printf '%s\n' "$install_identity" > "$install_marker"
+fi
 probe=$(mktemp --suffix=.ts "$checkout/packages/sdk/test/sofie-probe-XXXXXX")
 cp -- "$root/research/phase-0/sdk_probe.ts" "$probe"
 # Only loopback is available inside the namespace. The host environment is cleared.
