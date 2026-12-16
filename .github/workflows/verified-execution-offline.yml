@@ -21,3 +21,17 @@ jobs:
         run: python3 -m compileall -q sofie.py sofie_engine.py sofie_spec.py sofie_workflow.py sofie_verifier.py sofie_acceptance.py sofie_repository.py sofie_git_snapshot.py sofie_runtime.py runtime tests
       - name: Run consolidated offline suite
         run: python3 sofie_acceptance.py --offline
+      - name: Capture actual committed SOFIE repository
+        if: github.ref == 'refs/heads/repository-engineering-v1'
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          import sofie_git_snapshot as snap
+          commit = os.environ["GITHUB_SHA"]
+          source = snap.capture(Path.cwd(), commit)
+          tracked = subprocess.check_output(["git","ls-tree","-r","-z",commit]).split(b"\x00")
+          assert len(source.entries) == len([r for r in tracked if r])
+          assert source.tree == subprocess.check_output(["git","rev-parse",commit+"^{tree}"]).decode().strip()
+          print(json.dumps({"status":"PASS","commit":commit,"tree":source.tree,"tracked_files":len(source.entries),"bytes":source.manifest()["bytes"],"manifest_sha256":source.digest(),"model_inference":False}))
+          PY
