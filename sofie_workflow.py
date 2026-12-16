@@ -478,3 +478,15 @@ def mark_uncertain(root,rid,aid):
             db.execute("UPDATE ve_attempts SET status='RECOVERY_REQUIRED' WHERE id=?",(aid,))
             db.execute("UPDATE ve_runs SET status='RECOVERY_REQUIRED' WHERE id=?",(rid,))
             event(db,rid,"RECOVERY_REQUIRED",aid)
+
+
+def abandon(root,rid):
+    """Close an inactive workflow without refunds or deletion of evidence."""
+    with transaction(root) as db:
+        row=run_row(db,rid)
+        require(row["status"] not in ("RUNNING","RECOVERY_REQUIRED"),
+                "An unresolved operation cannot be abandoned.")
+        db.execute("UPDATE ve_runs SET status='STALE' WHERE id=?",(rid,))
+        event(db,rid,"ABANDONED")
+        return {"run_id":rid,"status":"STALE","charged":row["charged"],
+                "project_modified":False}
