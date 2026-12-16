@@ -7,8 +7,8 @@
   "status_authority": "This file; update with evidence at end of every work session",
   "current_branch": "repository-engineering-v1",
   "base_code": "a46857531cb5c0b0de1d1f626afdba66a8bee204",
-  "next_ready": "M01.4",
-  "current_gate": "M01",
+  "next_ready": "M02.1",
+  "current_gate": "M02",
   "status_legend": {
     "READY": "eligible after plan approval",
     "READY_PARALLEL": "non-live parallel work eligible after approval",
@@ -42,6 +42,14 @@
       "revision": "7aa95fabe83ba55ca8613fd5a44288022d46e9b8",
       "basis": "111/111 CI and real committed 81-file 1032914-byte snapshot; local export fixture",
       "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49763812341",
+      "ledger": "../phase-1/REPOSITORY-ENGINEERING-STATUS.md"
+    },
+    {
+      "id": "M01",
+      "status": "ACCEPTED_SCOPE",
+      "revision": "a4f3ad54610b92d832bb76cf547e5cf667cd3394",
+      "basis": "Four sequential M01 work items accepted; 139/139 CI and real plus exact-limit repository capture/publication/reload; over-limit rejected; no inference",
+      "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49769348087",
       "ledger": "../phase-1/REPOSITORY-ENGINEERING-STATUS.md"
     }
   ],
@@ -243,10 +251,48 @@
       "depends_on": [
         "M01.3"
       ],
-      "state": "IN_PROGRESS",
+      "state": "ACCEPTED_SCOPE",
       "requirements_owned": [],
       "legacy_tasks_owned": [],
-      "evidence": [],
+      "evidence": [
+        {
+          "revision": "a4f3ad54610b92d832bb76cf547e5cf667cd3394",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49769348087",
+          "job": 153323832368,
+          "verdict": "PASS",
+          "tests": 139,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "actual_repository": {
+            "files": 90,
+            "bytes": 1202986,
+            "capture_seconds": 0.014,
+            "publish_seconds": 0.08,
+            "reload_seconds": 0.009,
+            "python_peak_rss_kib": 26312,
+            "child_peak_rss_kib": 23112,
+            "tree": "c3b809d69bf06aecba12c40bbadf2057f91e1500",
+            "manifest_sha256": "2f55484ca4a432a55287570e0e3170ba8ad4b31b37439805b79704d27e61d4f0"
+          },
+          "synthetic_exact_ceiling": {
+            "files": 10000,
+            "bytes": 67108864,
+            "max_file_bytes": 2097152,
+            "capture_seconds": 0.724,
+            "publish_seconds": 6.007,
+            "reload_seconds": 0.418,
+            "python_peak_rss_kib": 247896,
+            "child_peak_rss_kib": 100760,
+            "tree": "140164cb319389c6734ce245cc7afd8e2782331c",
+            "manifest_sha256": "0f15e1ee766c48b200063c2ac1436dfbf1dfef38eeb383477d841b9743d0fb0b",
+            "over_file_limit": "REJECTED_FILE_COUNT"
+          },
+          "review": "HEAD pinned once; exact interactive local publication in same capture; verified artifact reuse avoids Git recapture. Single Linux CI environment, synthetic compressible ceiling, not a comparative performance claim; time and memory measured, larger real structures may differ. All M01 predecessor gates accepted. M02 not started.",
+          "model_inference": false,
+          "codex_used": false
+        }
+      ],
       "blockers": [],
       "external_gate": null,
       "execution_base": "e72c78e"
@@ -257,7 +303,7 @@
       "depends_on": [
         "M01.4"
       ],
-      "state": "PENDING",
+      "state": "READY",
       "requirements_owned": [
         "NFR-01"
       ],
@@ -2129,7 +2175,7 @@
       "finding": "Memory and scale measurements, avoid repeated capture, simplified inspect",
       "classification": "B_PLANNED",
       "owner": "M01.4",
-      "status": "OPEN"
+      "status": "RESOLVED_SCOPE"
     },
     {
       "id": "REV-05",
@@ -2178,6 +2224,10 @@
     {
       "date": "2026-12-16",
       "reason": "M01.3 CI accepted 135/135; advance to M01.4 only after predecessor passed."
+    },
+    {
+      "date": "2026-12-16",
+      "reason": "M01 sprint closed: 117 -> 127 -> 135 -> 139 passing tests, exact 10,000 files/64 MiB and real source resource measurements. M02.1 READY, not started. No roadmap revision."
     }
   ]
 }
