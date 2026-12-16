@@ -1,6 +1,6 @@
 # P0.5a — Fixed-model native OpenCode coding pilot
 
-Status: original offline suite 16/16 PASS; first live attempt blocked before inference; corrected local SDK coding preflight PASS (18/18 offline; 855/855 evaluator); first live CODE B01 PASS (855/855); matched THINK B01 PASS (855/855); B02/B03 pending. This is a constrained exploratory pilot, not the formal unmodified OpenCode performance baseline. The pinned upstream source is unmodified, but the SDK adapter, constrained tool set, relay and evaluator change the experiment environment. Preserve these settings for any matched comparison. Formal P0.5 remains gated on full qualification, approved deployment identity and a stronger workspace sandbox.
+Status: original offline suite 16/16 PASS; first live attempt blocked before inference; corrected local SDK coding preflight PASS (18/18 offline; 855/855 evaluator); first live CODE B01 PASS (855/855); matched THINK B01 PASS (855/855); matched B02 PASS on both aliases (42/42 each); B03 pending. This is a constrained exploratory pilot, not the formal unmodified OpenCode performance baseline. The pinned upstream source is unmodified, but the SDK adapter, constrained tool set, relay and evaluator change the experiment environment. Preserve these settings for any matched comparison. Formal P0.5 remains gated on full qualification, approved deployment identity and a stronger workspace sandbox.
 
 ## First run
 
@@ -110,3 +110,32 @@ Initial evaluator 510/855 FAIL; final 855/855 PASS. Actual upstream attempts 3/8
 Relative to CODE, THINK consumed 26.36% fewer reported total tokens, 21.20% less overall wall time and 25% fewer API requests on this one matched task. The 855 vectors per solution are not independent tasks. The two models ran sequentially, not randomized; serving load and tokenizer/deployment identities are not controlled. Differences cannot establish inherent model superiority or predict other tasks. This suggests measuring task-specific model efficiency instead of routing by model name. It is not a harness improvement measurement.
 
 Next: run B02 on both models with unchanged runner and fresh workspaces, subject to authorized quota, then review before B03. Each run has at most eight upstream requests; no additional repetitions merely to confirm B01 plumbing. Formal baseline, full qualification and stronger sandbox remain open.
+
+## Matched live B02 — feature implementation — 2026-12-16
+
+Operator-reported terminal evidence at repository revision ec41755; CODE manifest 04:21:58 UTC, THINK 04:22:13 UTC. All five reported source hashes match B01. Pinned upstream, Bun 1.4.4, Python 3.14.4, UID 1000 isolation preflight confirmed; 18/18 offline tests passed in each invocation. Initial evaluator 0/42 FAIL and final 42/42 PASS for each. Both SDK exits 0, three upstream attempts and successes each, two native tool calls each, zero tool failures and relay rejections, tool feedback seen, three blocked SDK fetches each (destinations unknown). Model aliases matched and all requests reported usage. Deployment identity and quantization remain unknown.
+
+| Model | Request | Prompt tokens | Completion tokens | Total tokens | Upstream ms |
+|---|---:|---:|---:|---:|---:|
+| CODE | 1 | 1426 | 37 | 1463 | 897.58 |
+| CODE | 2 | 1501 | 171 | 1672 | 2516.83 |
+| CODE | 3 | 1690 | 219 | 1909 | 3128.65 |
+| THINK | 1 | 1462 | 178 | 1640 | 2244.37 |
+| THINK | 2 | 1678 | 83 | 1761 | 1230.82 |
+| THINK | 3 | 1779 | 211 | 1990 | 2556.05 |
+
+CODE totals: prompt 4617, completion 427, reported total 5044; upstream elapsed sum 6543.06 ms; overall elapsed 9670.60 ms. THINK totals: prompt 4919, completion 472, reported total 5391; upstream elapsed sum 6031.24 ms; overall elapsed 9255.64 ms. Both final shipping.py SHA-256 values equal 27a47a49a401236d323691d034d8e428424055852475685a33b465e7689821b3, consistent with byte-identical output; source itself not supplied. No independent assistant rerun.
+
+### Cumulative exploratory B01–B02 comparison
+
+| Metric | CODE | THINK |
+|---|---:|---:|
+| Verified tasks | 2/2 | 2/2 |
+| Assertion vectors passed | 897/897 | 897/897 |
+| Reported total tokens | 11516 | 10157 |
+| Overall elapsed ms | 17680.11 | 15567.13 |
+| Requests | 7 | 6 |
+| Tool calls | 5 | 4 |
+| Tool failures | 0 | 0 |
+
+THINK used 11.80% fewer reported tokens across two tasks, but CODE used fewer on B02 (5044 vs 5391). This is exploratory descriptive evidence, not a statistically supported routing policy. Two tasks per model, sequential order, unknown server load and exact deployment identity; assertion vectors are not independent engineering tasks. The blocked initial B01 integration attempt remains documented separately. Next: B03 on both aliases with identical runner and budgets, subject to authorized quota. No formal baseline or harness improvement claim.
