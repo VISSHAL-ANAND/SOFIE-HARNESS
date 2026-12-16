@@ -298,6 +298,57 @@ class GitSnapshotTests(unittest.TestCase):
         self.assertEqual(snap.restore(snap.canonical(s.manifest()),s.commit_object,
             {e.path:e.data for e in s.entries},s.digest()),s)
 
+    def test_default_head_inspection_pins_once(self):
+        commit=self.baseline()
+        original=snap.capture
+        out=io.StringIO()
+        with patch.object(snap,"resolve_head",wraps=snap.resolve_head) as resolve, \
+                patch.object(snap,"capture",wraps=original) as capture,contextlib.redirect_stdout(out):
+            self.assertEqual(sofie.main(["--project",str(self.root),"repo","inspect"]),0)
+        resolve.assert_called_once()
+        capture.assert_called_once_with(self.root,commit)
+        self.assertEqual(json.loads(out.getvalue())["manifest"]["commit"],commit)
+
+    def test_reviewed_one_step_publication_and_reuse_without_git(self):
+        captured=snap.capture(self.root,self.baseline())
+        parent=Path(self.tmp.name)/"store"
+        parent.mkdir(mode=0o700)
+        args=["--project",str(self.root),"repo","inspect","--publish-to",str(parent)]
+        out,err=io.StringIO(),io.StringIO()
+        with patch("sys.stdin.isatty",return_value=True), \
+                patch("builtins.input",return_value="EXPORT "+captured.digest()), \
+                patch.object(snap,"capture",wraps=snap.capture) as capture, \
+                contextlib.redirect_stdout(out),contextlib.redirect_stderr(err):
+            self.assertEqual(sofie.main(args),0)
+        capture.assert_called_once()
+        result=json.loads(out.getvalue())
+        self.assertIn(captured.digest(),err.getvalue())
+        self.assertFalse(result["artifact"]["disclosure_authorized"])
+        self.root.rename(self.root.with_name("moved"))
+        out=io.StringIO()
+        with patch.object(snap,"capture",side_effect=AssertionError("unexpected Git reread")), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(sofie.main(["repo","export","--artifact",captured.digest(),
+                  "--store",str(parent),"--approve",captured.digest(),"--output-parent",str(parent)]),0)
+        self.assertTrue(json.loads(out.getvalue())["reused"])
+
+    def test_one_step_publication_requires_interactive_exact_approval(self):
+        self.baseline()
+        parent=Path(self.tmp.name)/"store"
+        parent.mkdir(mode=0o700)
+        args=["--project",str(self.root),"repo","inspect","--publish-to",str(parent)]
+        with contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):
+            with patch("sys.stdin.isatty",return_value=False):
+                self.assertEqual(sofie.main(args),2)
+            with patch("sys.stdin.isatty",return_value=True),patch("builtins.input",return_value="YES"):
+                self.assertEqual(sofie.main(args),2)
+        self.assertEqual(list(parent.iterdir()),[])
+
+    def test_capture_deadline_fails_closed(self):
+        commit=self.baseline()
+        with patch.object(snap,"TIMEOUT",0),self.assertRaises(snap.SnapshotError):
+            snap.capture(self.root,commit)
+
     def test_export_parent_must_be_private_not_symlink(self):
         s=snap.capture(self.root,self.baseline())
         parent=Path(self.tmp.name)/"public"
