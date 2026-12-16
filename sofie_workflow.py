@@ -446,7 +446,7 @@ def rewind(root,rid,target):
     from sofie_verifier import identity
     with transaction(root) as db:
         row=run_row(db,rid)
-        require(row["status"] not in ("RUNNING","RECOVERY_REQUIRED"),"Resolve active/uncertain attempt first.")
+        require(row["status"] not in ("RUNNING","RECOVERY_REQUIRED","STALE"),"Resolve active/uncertain or closed workflow first.")
         assert_current(root,row,identity())
         require(target!=row["head"],"Select an earlier checkpoint.")
         cursor=row["head"]
