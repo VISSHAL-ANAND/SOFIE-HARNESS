@@ -10,6 +10,7 @@ import sofie
 import sofie_engine as engine
 import sofie_spec as spec
 import sofie_workflow as wf
+import sofie_verifier as verifier
 
 
 def document():
@@ -38,8 +39,11 @@ class WorkflowTests(unittest.TestCase):
             view=spec.approve(self.root,self.sid,stage,view["sha256"])
         self.view=view
         self.policy=engine.ExecutionPolicy("sofie-code-0").receipt()
-        self.identity={"fixture":"w1"}
-        self.manifest={"fixture":"approved-checks"}
+        self.identity=verifier.identity()
+        self.manifest={"schema_version":1,"adapter":verifier.ADAPTER,"spec_sha256":view["sha256"],
+            "checks":[{"id":"C"+str(i),"task_id":"T"+str(i),"requirement_id":"R"+str(i),
+                       "module":"app","function":"operation","kind":"example","args":[i],
+                       "kwargs":{},"expected":i} for i in (1,2)]}
 
     def make(self,budget=16):
         return wf.create(self.root,self.view,self.manifest,self.source,self.policy,self.identity,budget)
@@ -77,6 +81,13 @@ class WorkflowTests(unittest.TestCase):
             wf.migrate(db)
         self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],1)
         self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='ve_runs'").fetchone())
+
+    def test_invalid_manifest_rejected_before_run(self):
+        self.manifest["checks"].pop()
+        with self.assertRaises(verifier.VerificationError):
+            self.make()
+        with wf.transaction(self.root) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM ve_runs").fetchone()[0],0)
 
     def test_single_open_run_and_dependency_order(self):
         rid=self.make()
