@@ -85,3 +85,20 @@ git pull origin main
 "$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/tool_recovery_probe.py
 ```
 No rebuild or API key. The fixed feedback identity/string contract may expose an SDK serialization discrepancy; any mismatch must be investigated rather than loosening the policy. Context optimization remains a separate intervention.
+
+## EC-02 operator acceptance — PASS
+
+Revision 8ac0d22, 2026-12-16. Five offline tests PASS (0.001 s); native run tool-recovery-mock-d61cea74d556445cb9862395a366ec4f PASS. Immutable image sha256:2053673860dcda55e23245c21772a6479e8d1342b3f9e7ab85b2ceb50f11c785; raw worktree 1828 entries, zero mismatches. Four accepted local requests, three native calls, one deliberate tool.execution failure, zero denied, zero transport errors and zero actual upstream requests. Error feedback and recovered marker feedback both true. SDK exit 0, completed, container removed, patch SHA-256 3a4c12ecd23ac6f0cbdedf2f75118767a9271338df05afcad711cba875905273 identical to original preflight. Elapsed 7212.24 ms. Source tool_recovery_probe.py SHA-256 de8ad75dbf1901ffc484dc5c20f1bbe642c10621f24ca723f5c6e4e5678d93fb. Fixture usage null; no real token measurement. Controlled recovery verified, not autonomous model recovery or repair of malformed provider output. Baseline unchanged.
+
+## EC-03 — conservative context projection experiment
+
+Status IMPLEMENTED, tests not yet executed. context_projection.py (ab77cde, ebd5ffc) and context_projection_probe.py (3a333c7). Pinned native read.ts formats successful text pages with a Read file header and numbered lines. Project only duplicate plain-text read outputs of at least 512 UTF-8 bytes, identical tool argument strings and exact output text within a read epoch. Replace later copy with a compact reference to the earlier full tool result and its SHA-256. Preserve original SDK history, all message roles, tool-call IDs, instructions, other output, and at least one full anchor. No cross-mutation or instruction deduplication, mixed tool batches excluded, unknown/missing/duplicate call identities fail closed, errors/small/media outputs unchanged. No claim of semantic equivalence for model cognition. Hash/reference is not a security boundary.
+
+Eight offline tests cover exact reduction, no mutation, distinct args/content, instruction and mutation barriers, error/small/media exclusion, invalid identities, text-part shape and anchors, mixed batch exclusion. Native paired local fixtures use the same frozen worker, five-request cap, same prompt and predetermined actions: two reads of the same SymPy source page, existing test/marker shell action, marker read, final response. Both must return identical marker patch, four native calls, zero failures, five accepted local responses and zero denied, SDK exit 0, cleanup. Fixture verifies original read outputs identical and projected second read references the retained first full result. No new live call; transformed body consumed by deterministic local fixture only. Per-request canonical serialized JSON sizes are recorded, with projected bytes compared to the same request before projection. These are byte measurements, not model tokens, actual network byte counts or proven live accuracy. The original fixture acts as control. If no exact duplicate, no reduction or message mismatch, report failure rather than altering inputs. No model context limits or prompt caching measured. New code verified via GitHub exact readback only.
+
+Run on existing disposable operator host:
+```bash
+git pull origin main
+"$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/context_projection_probe.py
+```
+No key or rebuild. Acceptance requires context_projection_summary PASS, positive saved bytes and identical marker patch. Live contextual equivalence and actual token savings remain experimental questions; formal diverse task baseline still pending.
