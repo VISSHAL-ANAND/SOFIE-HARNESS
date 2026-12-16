@@ -1,6 +1,6 @@
 # EC-06 — integration and comparative benchmark protocol
 
-Status: EC-06a implemented, acceptance pending. EC-06b protocol draft, live runs NOT approved or implemented. This does not close Phase 0.
+Status: EC-06a PASS in deterministic native integration (operator-reported 2026-12-16). EC-06b candidate manifest planner implemented; live runs NOT approved or implemented. This does not close Phase 0.
 
 ## EC-06a: integrated native fixture
 
@@ -51,3 +51,35 @@ Predeclared acceptance gates: no unauthorized tool/model/route, no request-cap o
 - Actual task manifest, source freeze, approval and capacity checks pending. Existing host has roughly 101 GB home free space; full-suite guidance 120 GB free storage, Docker root capacity separate.
 - Cooperative cancellation, safe concurrent in-flight shutdown and live transport integration still open. Fixture policy is not production routing.
 - Remaining P0.1–P0.7 research/spec gates must be reviewed before production implementation.
+
+## EC-06a operator acceptance — PASS
+
+Revision c549809, 2026-12-16; five offline tests PASS (0.002 s). Host and immutable canonical worktree audit PASS, 1828 entries and zero mismatches. All three native fixtures PASS, same immutable image sha256:2053673860dcda55e23245c21772a6479e8d1342b3f9e7ab85b2ceb50f11c785.
+
+| Metric | Original | Projected | Budget stop |
+|---|---:|---:|---:|
+| Run | integrated-mock-41f1821c517841918289484f61fcbabf | integrated-mock-78a73a0f9bec48d69621f3489e515293 | integrated-mock-b436b98b04e340f18695dbc0a657f5db |
+| Accepted / settled | 6 / 6 | 6 / 6 | 5 / 5 |
+| Denied | 0 | 0 | 1 |
+| Original serialized bytes | 75239 | 75235 | 59959 |
+| Fixture bytes | 75239 | 69964 | 56445 |
+| Saved bytes | 0 | 5271 | 3514 |
+| Saved percent of same run | 0 | 7.01 | 5.86 |
+| SDK exit | 0 | 0 | 143 |
+| Execution | COMPLETED | COMPLETED | BUDGET_STOPPED |
+| Elapsed ms | 11256.41 | 11235.60 | 11460.76 |
+
+Normal arms each reported five native tools and one intentional failure. Stopped arm had no final marker feedback delivered to fixture; collector independently verified patch. All had error and duplicate feedback, zero in-flight requests, container removed, identical historical marker SHA-256 3a4c12ecd23ac6f0cbdedf2f75118767a9271338df05afcad711cba875905273. All official correctness statuses UNKNOWN (no grading of mock marker as solution); zero upstream attempts. Source integrated_harness_probe.py SHA-256 97e61dac6472019b66dca918b722b0f4b9dde2179e184b1e50c033540090e513. Summary PASS. This establishes tested integration, not actual token saving, speed improvement, production routing or superiority to stock OpenCode. The projected full-budget run's own before/after byte totals are the denominator, not the original control's slightly different request history.
+
+## EC-06b.1 — candidate manifest and paired schedule
+
+Implemented benchmark_plan.py at 84c5b51bde27eae092f9398cb197de62fedfb324. Seven offline tests authored, runtime pending. From the existing pinned dataset cache (default offline), project only instance ID, repository, base commit and official image reference for 500 rows. No problem statements, reference patches, test labels or solution fields used for selection. Sort by SHA-256 using fixed seed sofie-ec06b-v1-20261216; exclude prior public smoke instance, accept additional operator prior exposure exclusions before creating candidate. Four tuning tasks from four distinct repositories, eight holdout tasks from eight distinct repositories, at most two issues per repository across splits. Fail closed if insufficient; do not silently change seed or cap. Selection uses no scores/difficulty or labels, and is not representative stratification.
+
+Create 96 unique scheduled jobs, 32 tuning then 64 holdout. Two fixed model aliases, two unqualified arms, two repetitions. Pair arms adjacent per task/model/repetition and reverse their order between repetitions; deterministic shuffled block order. Proposed request cap 12, requested output 2048, worker time 900 s. Maximum 1152 scheduled upstream attempts, not an allocation or guarantee of provider token costs. Manifest hashes canonical projected metadata catalog (not full dataset content) and candidate body; records dataset library fingerprint and revision. Image tags and model aliases are NOT immutable deployment digests. Candidate stored privately at state/comparative-candidate-v1.json, cannot be overwritten by a changed selection; identical rerun allowed. Status CANDIDATE_NOT_APPROVED, live_execution_authorized false. Prior exposure review required before treating holdout as untouched. No Docker work, actual inference or evaluation. Remaining gates include exact images, stock baseline, model deployment inventory, quotas, isolation and operator approval.
+
+Run:
+```bash
+git pull origin main
+"$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/benchmark_plan.py
+```
+Use --exclude INSTANCE_ID for any additional issues previously inspected before initial candidate creation. If cache missing, rerun with --allow-download for the pinned public dataset only. Use --self-test for offline tests alone. Exact GitHub source readback verified; actual catalog availability/diversity and script tests not executed by assistant.
