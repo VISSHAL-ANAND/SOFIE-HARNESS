@@ -22,6 +22,8 @@ MAX_FILE=2*1024**2
 MAX_BYTES=64*1024**2
 MAX_TREE=4*1024**2
 MAX_TREE_BYTES=16*1024**2
+MAX_COMMIT=4*1024**2
+MAX_MANIFEST=12*1024**2
 MAX_DEPTH=32
 MAX_PATH=512
 TIMEOUT=120
@@ -97,8 +99,27 @@ def git_metadata(root,*args):
 
 
 def oid_ok(oid,algorithm):
-    return type(oid) is str and bool(re.fullmatch(
+    return algorithm in ("sha1","sha256") and type(oid) is str and bool(re.fullmatch(
         r"[a-f0-9]{40}" if algorithm=="sha1" else r"[a-f0-9]{64}",oid))
+
+
+def object_id(kind,data,algorithm):
+    return hashlib.new(algorithm,kind.encode()+b" "+str(len(data)).encode()+b"\0"+data).hexdigest()
+
+
+def commit_tree(commit,raw,algorithm):
+    """Validate the exact commit object and extract its immutable root tree."""
+    require(oid_ok(commit,algorithm) and type(raw) is bytes and 0<len(raw)<=MAX_COMMIT,
+            "Invalid commit proof.")
+    require(object_id("commit",raw,algorithm)==commit,"Commit object identity mismatch.")
+    first,separator,_=raw.partition(b"\n")
+    require(bool(separator) and first.startswith(b"tree "),"Commit has no root tree.")
+    try:
+        tree=first[5:].decode("ascii")
+    except UnicodeError as exc:
+        raise SnapshotError("Invalid commit tree identity.") from exc
+    require(oid_ok(tree,algorithm),"Invalid commit tree identity.")
+    return tree
 
 
 class ObjectReader:
@@ -181,7 +202,7 @@ class ObjectReader:
         require(size<=limit,"Git object exceeds approved byte bound.")
         data=self.read_exact(size)
         require(self.read_exact(1)==b"\n","Invalid Git batch framing.")
-        actual=hashlib.new(self.algorithm,kind.encode()+b" "+str(size).encode()+b"\0"+data).hexdigest()
+        actual=object_id(kind,data,self.algorithm)
         require(actual==oid,"Git object content hash mismatch.")
         return data
 
@@ -226,9 +247,11 @@ class Snapshot:
     tree: str
     algorithm: str
     entries: tuple
+    commit_object: bytes
 
     def manifest(self):
-        return {"schema":"git-committed-snapshot/v1","commit":self.commit,"tree":self.tree,
+        return {"schema":"git-committed-snapshot/v2","commit":self.commit,"tree":self.tree,
+                "commit_proof":{"bytes":len(self.commit_object),"sha256":sha(self.commit_object)},
                 "object_format":self.algorithm,"files":len(self.entries),
                 "bytes":sum(len(e.data) for e in self.entries),
                 "entries":[e.record() for e in self.entries]}
@@ -251,11 +274,8 @@ def capture(root,commit):
     tree_bytes=0
     total=0
     with ObjectReader(root,algorithm) as reader:
-        raw=reader.object(commit,"commit",MAX_TREE)
-        first=raw.split(b"\n",1)[0]
-        require(first.startswith(b"tree "),"Commit has no root tree.")
-        tree=first[5:].decode("ascii")
-        require(oid_ok(tree,algorithm),"Invalid commit tree identity.")
+        raw=reader.object(commit,"commit",MAX_COMMIT)
+        tree=commit_tree(commit,raw,algorithm)
 
         def visit(oid,prefix):
             nonlocal directories,tree_bytes,total
@@ -276,7 +296,7 @@ def capture(root,commit):
                     entries.append(Entry(path,mode,child,blob))
         visit(tree,"")
     require(bool(entries),"No supported committed files.")
-    snapshot=Snapshot(commit,tree,algorithm,tuple(sorted(entries,key=lambda e:e.path)))
+    snapshot=Snapshot(commit,tree,algorithm,tuple(sorted(entries,key=lambda e:e.path)),raw)
     validate_snapshot(snapshot)
     return snapshot
 
@@ -285,11 +305,13 @@ def validate_snapshot(snapshot):
     """Rebuild the canonical Git tree identity from bounded exact file bytes.
 
     This also checks path conflicts and regular modes before private export.
-    The commit-to-tree binding was independently checked by capture().
+    Revalidate the stored commit proof as well as the reconstructed tree.
     """
     require(isinstance(snapshot,Snapshot) and snapshot.algorithm in ("sha1","sha256")
             and oid_ok(snapshot.commit,snapshot.algorithm) and oid_ok(snapshot.tree,snapshot.algorithm),
             "Invalid snapshot identity.")
+    require(commit_tree(snapshot.commit,snapshot.commit_object,snapshot.algorithm)==snapshot.tree,
+            "Commit-to-tree binding mismatch.")
     require(isinstance(snapshot.entries,tuple) and 0<len(snapshot.entries)<=MAX_FILES,
             "Snapshot inventory exceeds bound.")
     tree={}
@@ -303,7 +325,7 @@ def validate_snapshot(snapshot):
         total+=len(entry.data)
         require(total<=MAX_BYTES,"Snapshot byte bound.")
         seen.add(entry.path)
-        actual=hashlib.new(snapshot.algorithm,b"blob "+str(len(entry.data)).encode()+b"\0"+entry.data).hexdigest()
+        actual=object_id("blob",entry.data,snapshot.algorithm)
         require(actual==entry.oid,"Snapshot blob identity mismatch.")
         node=tree
         parts=entry.path.split("/")
@@ -326,8 +348,74 @@ def validate_snapshot(snapshot):
         raw=b"".join(records)
         tree_bytes+=len(raw)
         require(len(raw)<=MAX_TREE and tree_bytes<=MAX_TREE_BYTES,"Snapshot tree exceeds bound.")
-        return hashlib.new(snapshot.algorithm,b"tree "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
+        return object_id("tree",raw,snapshot.algorithm)
     require(rebuild(tree)==snapshot.tree,"Snapshot tree identity mismatch.")
+
+
+def restore(manifest_bytes,commit_object,files,approved_digest):
+    """Revalidate serialized snapshot evidence without trusting a mutable ref.
+
+    The caller supplies bounded raw file bytes by path (no filesystem traversal
+    here). M01.2 owns the safe disk reader and durable publication. Raw commit
+    proof is private provenance, never part of the agent workspace.
+    """
+    require(type(manifest_bytes) is bytes and 0<len(manifest_bytes)<=MAX_MANIFEST,
+            "Manifest exceeds byte bound.")
+    require(type(approved_digest) is str and bool(re.fullmatch(r"[a-f0-9]{64}",approved_digest)),
+            "Invalid approved manifest identity.")
+    # The on-disk encoding permits exactly one trailing LF. Hash the canonical
+    # representation, not a reserialized attacker-controlled JSON object.
+    encoded=manifest_bytes[:-1] if manifest_bytes.endswith(b"\n") else manifest_bytes
+    require(sha(encoded)==approved_digest,"Manifest approval mismatch.")
+    def unique(pairs):
+        result={}
+        for key,value in pairs:
+            require(key not in result,"Duplicate manifest field.")
+            result[key]=value
+        return result
+    def reject_constant(_):
+        raise SnapshotError("Nonfinite manifest value.")
+    try:
+        doc=json.loads(encoded.decode("utf-8"),object_pairs_hook=unique,parse_constant=reject_constant)
+    except (UnicodeError,ValueError,RecursionError) as exc:
+        raise SnapshotError("Malformed snapshot manifest.") from exc
+    require(type(doc) is dict and set(doc)=={"schema","commit","tree","object_format","commit_proof",
+            "files","bytes","entries"} and doc["schema"]=="git-committed-snapshot/v2",
+            "Unsupported snapshot manifest schema; recapture older snapshots.")
+    require(type(files) is dict and type(doc["entries"]) is list
+            and 0<len(doc["entries"])<=MAX_FILES and len(files)==len(doc["entries"]),
+            "Manifest file inventory mismatch.")
+    require(type(doc["files"]) is int and doc["files"]==len(files)
+            and type(doc["bytes"]) is int and 0<=doc["bytes"]<=MAX_BYTES,
+            "Invalid manifest totals.")
+    require(type(commit_object) is bytes and 0<len(commit_object)<=MAX_COMMIT,
+            "Invalid commit proof.")
+    require(doc["commit_proof"]=={"bytes":len(commit_object),"sha256":sha(commit_object)},
+            "Commit proof digest mismatch.")
+    entries=[]
+    seen=set()
+    total=0
+    for record in doc["entries"]:
+        require(type(record) is dict and set(record)=={"path","mode","oid","bytes","sha256"},
+                "Invalid manifest entry.")
+        path=valid_path(record["path"])
+        require(path not in seen and path in files,"Manifest file inventory mismatch.")
+        seen.add(path)
+        data=files[path]
+        require(type(data) is bytes and len(data)<=MAX_FILE
+                and type(record["bytes"]) is int and record["bytes"]==len(data)
+                and record["sha256"]==sha(data),"Manifest file content mismatch.")
+        total+=len(data)
+        require(total<=MAX_BYTES,"Manifest source byte bound exceeded.")
+        entries.append(Entry(path,record["mode"],record["oid"],data))
+    require(total==doc["bytes"],"Manifest source total mismatch.")
+    snapshot=Snapshot(doc["commit"],doc["tree"],doc["object_format"],tuple(entries),commit_object)
+    validate_snapshot(snapshot)
+    # Strict round trip rejects extra types (including bool-as-int), whitespace,
+    # ordering and alternate encodings even if a caller hashes them afresh.
+    require(canonical(snapshot.manifest())==encoded and snapshot.digest()==approved_digest,
+            "Noncanonical snapshot manifest.")
+    return snapshot
 
 
 def export(snapshot,parent,approved_digest):
@@ -355,6 +443,9 @@ def export(snapshot,parent,approved_digest):
         manifest=snapshot.manifest()
         (folder/"manifest.json").write_bytes(canonical(manifest)+b"\n")
         (folder/"manifest.json").chmod(0o600)
+        # Keep commit metadata outside the source-only worker input.
+        (folder/"commit.object").write_bytes(snapshot.commit_object)
+        (folder/"commit.object").chmod(0o600)
         return {"status":"EXPORTED","directory":str(folder),"source":str(source),
                 "manifest_sha256":approved_digest,"files":manifest["files"],"bytes":manifest["bytes"],
                 "commit":snapshot.commit,"tree":snapshot.tree,"project_modified":False}
