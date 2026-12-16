@@ -48,13 +48,14 @@ def credential(prompt="SOFIE API key (memory only): "):
     return key
 
 
-def qualify(root, session, files):
+def qualify(root, session, files, writable=None):
     """One native readiness gate for all product workflows, zero inference."""
     names = runtime.approved_files(files)
-    if runtime.mock_qualified(root, session["id"], names):
+    writes = runtime.write_scope(names,writable)
+    if runtime.mock_qualified(root, session["id"], names, writes):
         return
     print("SOFIE: qualifying changed native runtime (zero API requests)", file=sys.stderr)
-    evidence = runtime.build(root, session, names)
+    evidence = runtime.build(root, session, names, writable=writes)
     if evidence.get("status") != "MOCK_PASS":
         raise AdmissionError("Native runtime readiness blocked. Receipt: " +
                              str(evidence.get("receipt_path", "unavailable")))
