@@ -1,4 +1,5 @@
 """Phase 1 candidate builder. No host project contents or generated code execution."""
+import base64
 import hashlib
 import io
 import json
@@ -98,7 +99,7 @@ class Mock:
 
 
 BOOT = r"""
-import json, os, pathlib, sys
+import base64, hashlib, json, os, pathlib, stat, subprocess, sys
 assert os.geteuid() != 0
 status = dict(line.split(':',1) for line in pathlib.Path('/proc/self/status').read_text().splitlines() if ':' in line)
 assert int(status['CapEff'].strip(),16) == 0 and status['NoNewPrivs'].strip() == '1'
@@ -112,9 +113,34 @@ data = json.loads(pathlib.Path('/relay/input.json').read_text())
 for name in data['files']:
     (root / name).write_text('')
 os.chdir('/opt/opencode/packages/sdk')
-os.execv('/usr/local/bin/bun', ['/usr/local/bin/bun','run',
+result = subprocess.run(['/usr/local/bin/bun','run',
     '/opt/opencode/packages/sdk/test/sofie-product.ts','/relay/api.sock',sys.argv[1],
-    str(root),'/relay/input.json'])
+    str(root),'/relay/input.json'], check=False)
+if result.returncode != 0:
+    sys.exit(1)
+# Trusted wrapper runs only after the SDK process returns. No generated code
+# is executed. Use directory-relative no-follow opens and bounded reads.
+fd = os.open(str(root), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+try:
+    if sorted(os.listdir(fd)) != sorted(data['files']):
+        raise ValueError('unexpected candidate workspace entries')
+    entries = []
+    for name in data['files']:
+        item = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+        with os.fdopen(item, 'rb') as stream:
+            meta = os.fstat(stream.fileno())
+            if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1 or not 0 <= meta.st_size <= 8192:
+                raise ValueError('unsafe candidate file')
+            payload = stream.read(8193)
+            if len(payload) != meta.st_size or b'\0' in payload:
+                raise ValueError('invalid candidate size/content')
+            payload.decode('utf-8')
+        entries.append({'name': name, 'size': len(payload),
+            'sha256': hashlib.sha256(payload).hexdigest(),
+            'base64': base64.b64encode(payload).decode('ascii')})
+    print(json.dumps({'kind':'sofie_candidate_export_v1','files':entries}), flush=True)
+finally:
+    os.close(fd)
 """
 
 
@@ -134,18 +160,37 @@ def assert_isolation(info, relay, adapter):
         raise ValueError("worker isolation mismatch")
 
 
-def copy_candidate(name, filename):
-    proc = subprocess.Popen(["timeout", "20s", "docker", "cp", name + ":" + WORKSPACE + "/" + filename, "-"],
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    try:
-        raw = proc.stdout.read(65537)
-        if len(raw) > 65536 or proc.wait(timeout=5):
-            raise ValueError("candidate export failed")
-        return output_file(raw, filename)
-    finally:
-        if proc.poll() is None:
-            proc.kill()
-            proc.wait()
+def decode_candidates(rows, files):
+    """Validate the bounded worker artifact envelope; never execute its contents."""
+    files = approved_files(files)
+    if len(rows) != 1 or not isinstance(rows[0], dict) or rows[0].get("kind") != "sofie_candidate_export_v1":
+        raise ValueError("missing or duplicate candidate envelope; inspect private worker.log")
+    entries = rows[0].get("files")
+    if not isinstance(entries, list) or len(entries) != len(files):
+        raise ValueError("candidate inventory mismatch")
+    result = {}
+    for row in entries:
+        if not isinstance(row, dict) or set(row) != {"name", "size", "sha256", "base64"}:
+            raise ValueError("invalid candidate record")
+        name = row["name"]
+        if not isinstance(name, str) or name not in files or name in result:
+            raise ValueError("unexpected or duplicate candidate name")
+        encoded = row["base64"]
+        if (type(row["size"]) is not int or not 0 <= row["size"] <= MAX_FILE
+                or not isinstance(encoded, str) or len(encoded) > 4 * ((MAX_FILE + 2) // 3)):
+            raise ValueError("candidate content bound")
+        try:
+            payload = base64.b64decode(encoded, validate=True)
+            payload.decode("utf-8")
+        except (ValueError, UnicodeError) as exc:
+            raise ValueError("invalid candidate encoding") from exc
+        if (len(payload) != row["size"] or b"\0" in payload
+                or hashlib.sha256(payload).hexdigest() != row["sha256"]):
+            raise ValueError("candidate hash or size mismatch")
+        result[name] = payload
+    if set(result) != set(files):
+        raise ValueError("candidate inventory mismatch")
+    return result
 
 
 def source_identity():
@@ -254,6 +299,7 @@ def build(root, session, files, key=None):
         if len(raw) > 1_000_000:
             raise ValueError("worker log exceeds bound")
         rows = []
+        exports = []
         for line in raw.splitlines():
             try:
                 row = json.loads(line)
@@ -261,12 +307,15 @@ def build(root, session, files, key=None):
                 continue
             if isinstance(row, dict) and row.get("kind") == "coding_sdk":
                 rows.append(row)
+            if isinstance(row, dict) and row.get("kind") == "sofie_candidate_export_v1":
+                exports.append(row)
         if (receipt["worker_exit"] != 0 or len(rows) != 1 or rows[0].get("status") != "COMPLETED"
                 or rows[0].get("toolFailures") != 0 or receipt["requests"] != receipt["accepted"]
                 or receipt["rejected"] or receipt["requests"] < 1):
             raise ValueError("native agent did not complete; inspect private worker.log")
         receipt["native_summary"] = rows[0]
-        candidates = {f: copy_candidate(name, f) for f in files}
+        candidates = decode_candidates(exports, files)
+        receipt["artifact_transport"] = "bounded_post_sdk_worker_envelope_v1"
         if mock and (receipt["requests"] != 4 or candidates[files[0]] != MARKER.encode()
                      or any(candidates[f] for f in files[1:])):
             raise ValueError("native mock artifact mismatch")
@@ -282,7 +331,7 @@ def build(root, session, files, key=None):
         receipt["candidate_directory"] = str(out)
     except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError, tarfile.TarError) as exc:
         receipt["error_type"] = type(exc).__name__
-        receipt["diagnostic"] = str(exc) if isinstance(exc, ValueError) else "Runtime operation failed."
+        receipt["diagnostic"] = str(exc) if isinstance(exc, ValueError) else "Runtime operation failed; inspect private worker.log."
     finally:
         receipt["container_removed"] = not created or subprocess.run(["docker", "rm", "-f", name],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode == 0
