@@ -4,21 +4,27 @@ FROM ${BASE_IMAGE}
 USER root
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG BASE_COMMIT
+ARG BASE_TREE
 ARG AGENT_UID
 ARG AGENT_GID
+# The official image may contain a synthetic commit. Retain its identity as
+# evidence, but never trust its worktree or git history as the canonical source.
 RUN set -eux; \
-    test "$(git -C /testbed rev-parse HEAD)" = "$BASE_COMMIT"; \
-    tree="$(git -C /testbed rev-parse HEAD^{tree})"; \
-    mkdir /tmp/sofie-clean-base; \
-    git -C /testbed archive HEAD | tar -xf - -C /tmp/sofie-clean-base; \
-    rm -rf /testbed; mv /tmp/sofie-clean-base /testbed; \
+    git -C /testbed rev-parse HEAD > /opt/sofie-image-head; \
+    git -C /testbed rev-parse HEAD^{tree} > /opt/sofie-image-tree; \
+    rm -rf /testbed; mkdir /testbed
+COPY canonical-source/ /testbed/
+RUN set -eux; \
     git -C /testbed init -q; \
-    git -C /testbed -c core.hooksPath=/dev/null add -f -A; \
-    test "$(git -C /testbed write-tree)" = "$tree"; \
+    git -C /testbed -c core.hooksPath=/dev/null -c core.autocrlf=false add -f -A; \
+    test "$(git -C /testbed write-tree)" = "$BASE_TREE"; \
     git -C /testbed -c user.name=Baseline -c user.email=baseline@invalid \
       -c core.hooksPath=/dev/null commit -qm 'Clean task baseline'; \
     printf '%s\n' "$BASE_COMMIT" > /opt/sofie-base-commit; \
-    printf '%s\n' "$tree" > /opt/sofie-base-tree; \
+    printf '%s\n' "$BASE_TREE" > /opt/sofie-base-tree; \
+    printf 'Official image HEAD: '; cat /opt/sofie-image-head; \
+    printf 'Official image tree: '; cat /opt/sofie-image-tree; \
+    printf 'Canonical tree: %s\n' "$BASE_TREE"; \
     test "$(git -C /testbed rev-list --all --count)" = 1; \
     test -z "$(git -C /testbed remote)"
 # Use the task image's actual test environment; fail if layout is unsupported.
