@@ -270,6 +270,14 @@ def parser():
     sub.add_parser("status", help="Show local project and runtime status")
     sub.add_parser("models", help="Show approved aliases; not a live inventory")
     sub.add_parser("doctor", help="Show local capabilities without network access")
+    repo = sub.add_parser("repo", help="Inspect and export exact committed repository snapshots")
+    rp = repo.add_subparsers(dest="repo_action", required=True)
+    inspect_repo = rp.add_parser("inspect", help="Show commit-bound source inventory; no source disclosure")
+    inspect_repo.add_argument("--commit", required=True, help="Full Git commit object ID")
+    export_repo = rp.add_parser("export", help="Export approved committed bytes into a private directory")
+    export_repo.add_argument("--commit", required=True)
+    export_repo.add_argument("--approve", required=True, help="Exact manifest SHA-256 from repo inspect")
+    export_repo.add_argument("--output-parent", required=True, type=Path, help="Existing private output directory")
     session = sub.add_parser("session", help="Durable local engineering sessions")
     ss = session.add_subparsers(dest="action", required=True)
     new = ss.add_parser("new")
@@ -410,6 +418,16 @@ def main(argv=None):
                   "mode": "LOCAL_PREVIEW", "specification_engine": "VERIFIED_EXECUTION_PREVIEW", "network_probe": False})
             return 0
         start = args.project.expanduser().resolve()
+        if args.command == "repo":
+            import sofie_git_snapshot as snapshot
+            captured = snapshot.capture(start,args.commit)
+            if args.repo_action=="inspect":
+                emit({"status":"INSPECTED","manifest_sha256":captured.digest(),"manifest":captured.manifest(),
+                      "project_modified":False,"model_inference":False,
+                      "disclosure_authorized":False,"scope":"committed bytes only; review for secrets"})
+            else:
+                emit(snapshot.export(captured,args.output_parent.expanduser(),args.approve))
+            return 0
         if args.command == "init":
             emit(init(start))
             return 0
@@ -584,7 +602,8 @@ def main(argv=None):
     except (SofieError, OSError, sqlite3.Error, ValueError, getpass.GetPassWarning, subprocess.SubprocessError) as exc:
         safe = isinstance(exc, SofieError) or (type(exc).__module__, type(exc).__name__) in (
             ("sofie_spec", "SpecError"), ("sofie_engine", "AdmissionError"),
-            ("sofie_workflow", "WorkflowError"), ("sofie_verifier", "VerificationError"))
+            ("sofie_workflow", "WorkflowError"), ("sofie_verifier", "VerificationError"),
+            ("sofie_git_snapshot", "SnapshotError"))
         print("SOFIE: " + (str(exc) if safe else type(exc).__name__), file=sys.stderr)
         return 2
     except KeyboardInterrupt:
