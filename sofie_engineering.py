@@ -353,6 +353,15 @@ def run(root, session, key, max_repairs=1, *, builder=runtime.build, evaluator=e
             candidate=builder(root,work,FILES,key)
             row={"round":index+1,"build_id":candidate.get("build_id"),
                  "build_status":candidate.get("status"),"actual_upstream_attempts":candidate.get("actual_upstream_attempts")}
+            control=candidate.get("execution_control")
+            if isinstance(control,dict):
+                row["execution_control"]={k:control.get(k) for k in (
+                    "attempts","settled","in_flight","accepted","response_rejected","transport_errors",
+                    "denied","stop_reason","known_usage","complete_usage","missing_usage")}
+                row["response_failure_reasons"]=[
+                    r.get("reason") for r in control.get("requests",[]) if r.get("reason")]
+            if candidate.get("worker_stop_reason"):
+                row["worker_stop_reason"]=candidate["worker_stop_reason"]
             report["rounds"].append(row)
             save(path,report)
             if candidate.get("status")!="CANDIDATE_READY":
