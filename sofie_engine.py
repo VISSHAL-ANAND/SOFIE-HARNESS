@@ -108,7 +108,7 @@ def execute_workflow(root,rid,key,*,builder=None,runner=None,readiness=True):
     while True:
         row=wf.inspect(root,rid)
         if row["status"]!="READY":
-            return workflow_summary(row)
+            return current_workflow_summary(root,rid)
         view=spec.load(root,row["spec_id"])
         binding=row["binding"]
         done=set(row["checkpoint"]["evidence"]["verified_tasks"])
@@ -117,7 +117,7 @@ def execute_workflow(root,rid,key,*,builder=None,runner=None,readiness=True):
         if task is None:
             raise AdmissionError("No dependency-ready task; inspect workflow evidence.")
         if row["remaining"]<=0:
-            return workflow_summary(row)
+            return current_workflow_summary(root,rid)
         names=binding["scope"]
         session=get_session(root,row["spec_id"])
         if readiness:
@@ -149,12 +149,17 @@ def execute_workflow(root,rid,key,*,builder=None,runner=None,readiness=True):
 
 
 def workflow_summary(row):
+    attempts=row["attempts"]
+    known=sum(a["actual"] for a in attempts if type(a["actual"]) is int)
     return {"run_id":row["id"],"spec_id":row["spec_id"],"status":row["status"],
             "head":row["head"],"verified_tasks":row["checkpoint"]["evidence"]["verified_tasks"],
             "task_count":len(row["binding"]["order"]),"budget":row["budget"],
             "charged":row["charged"],"remaining":row["remaining"],
+            "known_upstream_attempts":known,"complete_upstream_attempts":known if all(type(a["actual"]) is int for a in attempts) else None,
             "attempts":[{"task_id":a["task_id"],"attempt_id":a["id"],"status":a["status"],
-                         "actual":a["actual"],"allowance":a["allowance"]} for a in row["attempts"]],
+                         "actual":a["actual"],"allowance":a["allowance"],
+                         "usage":{k:((a["receipt"] or {}).get("execution_control") or {}).get(k) for k in
+                                  ("known_usage","complete_usage","missing_usage")}} for a in attempts],
             "project_modified":False,"external_fallback":False}
 
 
@@ -209,5 +214,9 @@ def current_workflow_summary(root,rid):
         if result["status"] not in ("RUNNING","RECOVERY_REQUIRED"):
             result["status"]="STALE"
     else:
-        result["freshness"]="CURRENT"
+        result["freshness"]="CURRENT" if result["status"]!="STALE" else "STALE"
+        if result["status"]=="STALE":
+            result.update(historical_verified_tasks=result["verified_tasks"],verified_tasks=[])
+    result["correctness"]="PASS" if result["status"]=="VERIFIED" and result["freshness"]=="CURRENT" else "UNKNOWN"
+    result["verification_scope"]="approved finite acceptance manifest only"
     return result
