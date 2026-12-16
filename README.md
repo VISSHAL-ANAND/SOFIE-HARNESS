@@ -45,3 +45,7 @@ See the [master project plan and specification (draft)](docs/spec/README.md), [P
 
 - [OpenCode](https://github.com/anomalyco/opencode)
 - [Kiro documentation](https://kiro.dev/docs/)
+
+## Real engineering preview
+
+`python3 sofie.py engineer SESSION_ID --profile rest-api` uses the session's approved SOFIE model, native OpenCode candidate generation, isolated HTTP verification and at most one repair. Requires a matching accepted mock receipt and explicit quota/contract approval. No host project changes or external model fallback. See [Phase 1](docs/phase-1/README.md) for scope, limitations and usage. Live operator acceptance is pending.
