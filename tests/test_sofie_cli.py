@@ -73,7 +73,7 @@ class ProjectTests(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(sofie.main(["--project", str(self.root), "status"]), 0)
-        self.assertEqual(json.loads(out.getvalue())["coding_execution"], "NOT_ENABLED")
+        self.assertEqual(json.loads(out.getvalue())["coding_execution"], "ISOLATED_CANDIDATE_PREVIEW")
 
 
 class GatewayTests(unittest.TestCase):
