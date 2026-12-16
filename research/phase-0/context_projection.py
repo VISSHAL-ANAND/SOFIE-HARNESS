@@ -31,7 +31,7 @@ def replace_text(message, text):
     if isinstance(message["content"], str):
         message["content"] = text
     else:
-        message["content"][0]["text"] = text
+        message["content"] = [{"type": "text", "text": text}]
 
 
 def reference(call_id, text):
@@ -54,7 +54,7 @@ def project(body):
     messages = output.get("messages")
     count = 0
     if not isinstance(messages, list):
-        return output, {"before_bytes": len(original), "after_bytes": len(original), "duplicates": 0}
+        return output, {"before_bytes": len(original), "after_bytes": len(original), "duplicates": 0, "saved_bytes": 0}
     anchors = {}
     calls = {}
     used = set()
@@ -67,6 +67,9 @@ def project(body):
         if role in ("system", "developer", "user"):
             anchors.clear()
         elif role == "assistant":
+            if set(calls) != used:
+                valid = False
+                break
             items = msg.get("tool_calls") or []
             if not isinstance(items, list):
                 valid = False
