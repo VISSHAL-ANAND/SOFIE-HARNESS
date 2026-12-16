@@ -69,6 +69,17 @@ class ProductRelayTests(unittest.TestCase):
         self.assertIsNone(d.reserve())
         self.assertEqual(d.snapshot()["stop_reason"],"REQUEST_BUDGET_EXHAUSTED")
 
+    def test_sealed_relay_cannot_admit_after_accounting(self):
+        c=relay.ProductController(8)
+        first=c.reserve()
+        c.settle(first,"accepted")
+        c.seal()
+        before=c.snapshot()
+        self.assertIsNone(c.reserve())
+        self.assertEqual(c.snapshot()["attempts"],before["attempts"])
+        self.assertEqual(c.snapshot()["settled"],1)
+        self.assertIsNone(c.snapshot()["stop_reason"])
+
     def test_success_resets_consecutive_failure_count(self):
         c=relay.ProductController(8)
         for outcome in ("response_rejected","accepted","response_rejected"):
