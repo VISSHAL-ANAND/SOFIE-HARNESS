@@ -18,6 +18,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Compile Python sources
-        run: python3 -m compileall -q sofie.py sofie_engine.py sofie_spec.py sofie_workflow.py sofie_verifier.py sofie_repository.py sofie_runtime.py runtime tests
+        run: python3 -m compileall -q sofie.py sofie_engine.py sofie_spec.py sofie_workflow.py sofie_verifier.py sofie_acceptance.py sofie_repository.py sofie_runtime.py runtime tests
       - name: Run consolidated offline suite
-        run: python3 -m unittest discover -s tests -p 'test_sofie*.py' -v
+        run: python3 sofie_acceptance.py --offline
