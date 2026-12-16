@@ -43,6 +43,10 @@ CASES = [
     ("state_unchanged", "GET", "/items", None, 200, [{"id": 1, "name": "alpha"}]),
 ]
 MAX_LOG = 256 * 1024
+# Docker local logging defaults to compression, which requires >1 file.
+# Explicitly disable compression for this single-file bounded log.
+VERIFIER_LOG_ARGS = ("--log-driver", "local", "--log-opt", "max-size=1m",
+                     "--log-opt", "max-file=1", "--log-opt", "compress=false")
 PYTHON = "/opt/sofie-test-env/bin/python"
 
 # This trusted wrapper receives approved candidate bytes on stdin, not a host mount.
@@ -212,7 +216,7 @@ def sandbox(files, mode, directory):
                "--tmpfs","/tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777",
                "--memory","512m","--memory-swap","512m","--cpus","1","--pids-limit","64",
                "--ipc","private","--init","--user",str(os.getuid())+":"+str(os.getgid()),
-               "--log-driver","local","--log-opt","max-size=1m","--log-opt","max-file=1",
+               *VERIFIER_LOG_ARGS,
                "--entrypoint","/usr/bin/env",runtime.IMAGE,"-i","HOME=/tmp",
                "PATH=/opt/sofie-test-env/bin:/usr/bin:/bin","PYTHONDONTWRITEBYTECODE=1",
                PYTHON,"-I","-B","-c",WORKER]
@@ -239,10 +243,15 @@ def sandbox(files, mode, directory):
             proc=subprocess.run(["docker","start","-ai",name],input=payload,
                                 stdout=out,stderr=subprocess.STDOUT,timeout=60,check=False)
         result["container_exit"]=proc.returncode
+        result["log_path"]=str(log)
         with log.open("rb") as stream:
             raw=stream.read(MAX_LOG+1)
-        if len(raw)>MAX_LOG or proc.returncode!=0:
-            raise ValueError("Verifier failed or exceeded log bound.")
+        if len(raw)>MAX_LOG:
+            result["diagnostic"]="VERIFIER_LOG_LIMIT"
+            raise ValueError("Verifier log exceeded bound.")
+        if proc.returncode!=0:
+            result["diagnostic"]="VERIFIER_CONTAINER_EXIT_NONZERO"
+            raise ValueError("Verifier container failed; inspect private log.")
         rows=[]
         kind="sofie_http_observations" if mode=="http" else "sofie_authored_tests"
         for line in raw.splitlines():
