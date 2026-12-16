@@ -30,6 +30,7 @@ OUTPUT_CAP = controlled.OUTPUT_CAP
 WORKER_TIMEOUT = 420
 MAX_FILE = 8192
 MARKER = "# SOFIE_NATIVE_PRODUCT_FIXTURE\n"
+READ_MARKER = "# SOFIE_READ_ONLY_FIXTURE\n"
 
 
 SOURCE_SUFFIXES = {".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java",
@@ -56,6 +57,61 @@ def approved_files(files):
     return list(files)
 
 
+def write_scope(files, writable=None):
+    names = approved_files(files)
+    writes = approved_files(names if writable is None else writable)
+    if not set(writes) <= set(names):
+        raise ValueError("Write scope exceeds read scope.")
+    return writes
+
+
+def validate_scoped_response(raw, stream, files, writable):
+    """Apply the frozen protocol guard, then narrow mutation authority.
+
+    The additional guard reassembles only the already validated native calls.
+    No tool schema or path interpretation is widened.
+    """
+    writes = write_scope(files, writable)
+    count = protocol.validate_response(raw, stream, Path(WORKSPACE), files)
+    calls = {}
+    if stream:
+        for line in raw.splitlines():
+            if not line.startswith(b"data:"):
+                continue
+            value = line[5:].strip()
+            if value == b"[DONE]":
+                break
+            if not value:
+                continue
+            for choice in json.loads(value).get("choices", []):
+                for item in (choice.get("delta") or {}).get("tool_calls") or []:
+                    call = calls.setdefault(item["index"], ["", ""])
+                    fn = item.get("function") or {}
+                    call[0] += fn.get("name") or ""
+                    call[1] += fn.get("arguments") or ""
+    else:
+        items = json.loads(raw)["choices"][0]["message"].get("tool_calls") or []
+        calls = {i: [item["function"]["name"],item["function"]["arguments"]]
+                 for i,item in enumerate(items)}
+    if len(calls) != count:
+        raise ValueError("Scope guard call inventory mismatch.")
+    allowed = set(writes) | {"./"+p for p in writes} | {str(Path(WORKSPACE)/p) for p in writes}
+    for name,args in calls.values():
+        if name != "read" and json.loads(args)["path"] not in allowed:
+            raise ValueError("Mutation outside approved write scope.")
+    return count
+
+
+def assert_preserved(candidates, initial, files, writable):
+    if set(candidates) != set(files):
+        raise ValueError("Candidate inventory mismatch.")
+    if sum(len(v) for v in candidates.values()) > 65536:
+        raise ValueError("Candidate aggregate byte bound.")
+    for name in set(files)-set(writable):
+        if candidates[name] != initial[name].encode():
+            raise ValueError("Read-only source was modified.")
+
+
 def output_file(raw, name):
     # Never extract an arbitrary worker archive to the host.
     if len(raw) > 65536:
@@ -75,8 +131,9 @@ def output_file(raw, name):
 
 
 class Mock:
-    def __init__(self, model, filename):
+    def __init__(self, model, filename, read_only=None):
         self.model, self.filename = model, filename
+        self.read_only = read_only
         self.step = 0
 
     def open(self, request, timeout=None):
@@ -86,13 +143,15 @@ class Mock:
         self.step += 1
         if body["model"] != self.model or len(feedback) != step or step > 3:
             raise ValueError("preflight fixture mismatch")
+        if step == 1 and self.read_only and "SOFIE_READ_ONLY_FIXTURE" not in json.dumps(feedback[-1]):
+            raise ValueError("Read-only mock feedback mismatch.")
         if step == 3 and "SOFIE_NATIVE_PRODUCT_FIXTURE" not in json.dumps(feedback[-1]):
             raise ValueError("preflight fixture mismatch")
         message = {"role": "assistant", "content": "Candidate ready"}
         finish = "stop"
         if step < 3:
             name = "write" if step == 1 else "read"
-            args = {"path": self.filename}
+            args = {"path": self.read_only if step == 0 and self.read_only else self.filename}
             if step == 1:
                 args["content"] = MARKER
             call = {"id": "product_fixture_" + str(step), "type": "function",
@@ -179,6 +238,8 @@ try:
             if len(payload) != meta.st_size or b'\0' in payload:
                 raise ValueError('invalid candidate size/content')
             payload.decode('utf-8')
+        if name not in data['write_files'] and payload != data.get('initial', {}).get(name, '').encode():
+            raise ValueError('read-only source modified')
         entries.append({'name': name, 'size': len(payload),
             'sha256': hashlib.sha256(payload).hexdigest(),
             'base64': base64.b64encode(payload).decode('ascii')})
@@ -244,7 +305,8 @@ def source_identity():
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 
 
-def mock_qualified(root, session_id, files):
+def mock_qualified(root, session_id, files, writable=None):
+    writes = write_scope(files, writable)
     state = root / ".sofie" / "builds"
     if state.is_symlink() or not state.is_dir() or state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
         return False
@@ -256,7 +318,8 @@ def mock_qualified(root, session_id, files):
             row = json.loads(p.read_text())
             if (row.get("session_id") == session_id and row.get("mode") == "MOCK"
                     and row.get("status") == "MOCK_PASS" and row.get("image") == IMAGE
-                    and row.get("files") == files and row.get("container_removed") is True
+                    and row.get("files") == files and row.get("write_files", files) == writes
+                    and row.get("container_removed") is True
                     and row.get("source_hashes") == expected
                     and row.get("actual_upstream_attempts") == 0):
                 return True
@@ -265,9 +328,16 @@ def mock_qualified(root, session_id, files):
     return False
 
 
-def build(root, session, files, key=None, *, initial=None, context_mode="verbatim"):
+def build(root, session, files, key=None, *, initial=None, context_mode="verbatim",
+          writable=None, request_limit=CAP):
+    # Scoped workflows always start from an approved complete snapshot.
     files = approved_files(files)
     mock = key is None
+    writes = write_scope(files, writable)
+    if type(request_limit) is not int or not 1 <= request_limit <= CAP or (mock and request_limit != CAP):
+        raise ValueError("Invalid runtime request limit.")
+    if not mock and initial is None and set(writes) != set(files):
+        raise ValueError("Scoped edit requires initial snapshot.")
     if context_mode not in ("verbatim", "compact") or (mock and context_mode != "verbatim"):
         raise ValueError("Invalid context policy.")
     if initial is not None:
@@ -275,7 +345,7 @@ def build(root, session, files, key=None, *, initial=None, context_mode="verbati
             raise ValueError("Invalid approved initial snapshot.")
         if sum(len(v.encode()) for v in initial.values()) > 65536:
             raise ValueError("Initial snapshot exceeds total byte bound.")
-    if not mock and not mock_qualified(root, session["id"], files):
+    if not mock and not mock_qualified(root, session["id"], files, writes):
         raise ValueError("Successful matching native mock build required before live build.")
     if os.geteuid() == 0:
         raise ValueError("Run as a normal user.")
@@ -296,25 +366,26 @@ def build(root, session, files, key=None, *, initial=None, context_mode="verbati
     name = "sofie-product-" + rid
     receipt = {"build_id": rid, "session_id": session["id"], "mode": "MOCK" if mock else "LIVE",
                "status": "FAILED_OR_UNKNOWN", "correctness": "UNKNOWN", "image": IMAGE,
-               "model": session["model"], "files": files, "actual_upstream_attempts": 0,
+               "model": session["model"], "files": files, "write_files": writes, "actual_upstream_attempts": 0,
                "initial_hashes": ({name: hashlib.sha256(initial[name].encode()).hexdigest() for name in files}
                                   if initial is not None else None),
-               "max_requests": CAP, "max_output_tokens_per_request": OUTPUT_CAP,
+               "max_requests": request_limit, "max_output_tokens_per_request": OUTPUT_CAP,
                "context_policy": context_mode,
                "source_hashes": source_identity(),
                "adapter_sha256": hashlib.sha256(adapter.read_bytes()).hexdigest()}
+    seed = {f: (READ_MARKER if mock and f not in writes else "") for f in files} if initial is None else initial
     created = False
     try:
         with tempfile.TemporaryDirectory(prefix="sofie-product-") as tmp:
             relay_path = Path(tmp)
             (relay_path / "input.json").write_text(json.dumps({
                 "prompt": "Write and read the harmless fixture marker." if mock else session["task"],
-                "files": files, "initial": initial or {}}))
+                "files": files, "write_files": writes, "initial": seed}))
             sock = relay_path / "api.sock"
-            controller = controlled.ProductController(CAP)
+            controller = controlled.ProductController(request_limit)
             with controlled.Relay(str(sock), session["model"], "mock-only" if mock else key,
-                controller, lambda raw, stream: protocol.validate_response(raw, stream, Path(WORKSPACE), files),
-                mock_opener=Mock(session["model"], files[0]) if mock else None,
+                controller, lambda raw, stream: validate_scoped_response(raw, stream, files, writes),
+                mock_opener=Mock(session["model"], writes[0], next((f for f in files if f not in writes), None)) if mock else None,
                 context_mode=context_mode) as relay:
                 sock.chmod(0o600)
                 thread = threading.Thread(target=relay.serve_forever, daemon=True)
@@ -392,8 +463,9 @@ def build(root, session, files, key=None, *, initial=None, context_mode="verbati
         receipt["native_summary"] = rows[0]
         candidates = decode_candidates(exports, files)
         receipt["artifact_transport"] = "bounded_post_sdk_worker_envelope_v1"
-        if mock and (receipt["requests"] != 4 or candidates[files[0]] != MARKER.encode()
-                     or any(candidates[f] for f in files[1:])):
+        assert_preserved(candidates, seed, files, writes)
+        if mock and (receipt["requests"] != 4 or candidates[writes[0]] != MARKER.encode()
+                     or any(candidates[f] != seed[f].encode() for f in files if f != writes[0])):
             raise ValueError("native mock artifact mismatch")
         if not mock and initial is None and any(not data.strip() for data in candidates.values()):
             raise ValueError("one or more approved output files are empty")
