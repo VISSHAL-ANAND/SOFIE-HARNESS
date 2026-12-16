@@ -156,3 +156,58 @@ def workflow_summary(row):
             "attempts":[{"task_id":a["task_id"],"attempt_id":a["id"],"status":a["status"],
                          "actual":a["actual"],"allowance":a["allowance"]} for a in row["attempts"]],
             "project_modified":False,"external_fallback":False}
+
+
+def preflight_workflow(root,view):
+    """Real generic verifier control and exact native scope qualification.
+
+    Runs before credentials or model inference. The only code executed in the
+    verifier is the built-in synthetic readiness fixture.
+    """
+    import sofie_verifier as verifier
+    from sofie import get_session
+    result=verifier.readiness()
+    if result["status"]!="PASS":
+        raise AdmissionError("Independent verifier readiness blocked; run sofie_acceptance.py for details.")
+    session=get_session(root,view["spec_id"])
+    seen=set()
+    for task in view["document"]["tasks"]:
+        writes=tuple(task["files"])
+        if writes not in seen:
+            qualify(root,session,view["scope"],list(writes))
+            seen.add(writes)
+
+
+def approve_workflow(files,policy,manifest,budget,*,confirm=input):
+    """Explicit one-time authorization for a bounded private workflow."""
+    import sofie_workflow as wf
+    if not sys.stdin.isatty():
+        raise AdmissionError("Interactive terminal required for workflow approval.")
+    print("SOFIE verified execution: private checkpoint source may be sent to institute gateway.",file=sys.stderr)
+    for name,source in files.items():
+        print("  "+name+" | "+repository.digest(source.encode()),file=sys.stderr)
+    print("Model: "+policy.model+"; context: "+policy.context+"; remaining request allowance: "+str(budget)
+          +"; max requested output per request: "+str(runtime.OUTPUT_CAP)+".",file=sys.stderr)
+    print("Acceptance manifest SHA-256: "+wf.digest(manifest)+"; independent checks: "+str(len(manifest["checks"]))
+          +". Candidate Python will run in isolated containers. Expected outputs stay outside inference. "
+          "Review source for secrets; no host source changes.",file=sys.stderr)
+    if confirm("Approve source, acceptance manifest, quota and isolated execution [type YES]: ")!="YES":
+        raise AdmissionError("Workflow approval declined.")
+
+
+def current_workflow_summary(root,rid):
+    import sofie_workflow as wf
+    import sofie_verifier as verifier
+    row=wf.inspect(root,rid)
+    result=workflow_summary(row)
+    try:
+        with wf.transaction(root) as db:
+            wf.assert_current(root,wf.run_row(db,rid),verifier.identity())
+    except (OSError,ValueError,KeyError,TypeError):
+        result.update(stored_status=result["status"],freshness="STALE",
+                      historical_verified_tasks=result["verified_tasks"],verified_tasks=[])
+        if result["status"] not in ("RUNNING","RECOVERY_REQUIRED"):
+            result["status"]="STALE"
+    else:
+        result["freshness"]="CURRENT"
+    return result
