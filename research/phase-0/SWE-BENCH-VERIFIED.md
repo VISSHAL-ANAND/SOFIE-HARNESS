@@ -1,6 +1,6 @@
 # P0.5b — Real repository benchmark: SWE-bench Verified
 
-Status: host preflight PASS, initial dataset prepared, first gold preflight blocked by old dataset schema; v5-compatible snapshot and report handling corrected; official gold preflight PASS (1/1 resolved). Live native OpenCode agent adapter for this environment is a subsequent gate. No model performance result yet.
+Status: host preflight PASS, initial dataset prepared, first gold preflight blocked by old dataset schema; v5-compatible snapshot and report handling corrected; official gold preflight PASS (1/1 resolved). Native OpenCode repository agent, sandbox controller and independent patch collector implemented; runtime preflight pending. No model performance result yet.
 
 ## First run — no SOFIE key required
 
@@ -31,7 +31,7 @@ This uses the official evaluator and downloads/builds its instance image as need
 
 Prepare the unmodified OpenCode v2.5.1 runtime at commit d98c6c183c72d0f9aa66108721b2a27c04936df2 in a separate disposable task container, with the same benchmark repository base and dependencies. Before inference, demonstrate no gold fields or future git history accessible; clean repository, no upstream remotes, no host home or Docker socket mounts, no ambient credentials, no external network, nonprivileged runtime, restricted SOFIE-only relay on a private transport, time/memory/CPU/request limits and verified cleanup. Do not enable shell on the old same-UID host-based synthetic runner. Keep evaluator in its own fresh container. Official evaluator may use its standard Docker setup; do not conflate it with inference isolation.
 
-Proposed initial live pilot: one run per alias, same task, tool policy and budgets, after sandbox and model context/quota checks. Freeze budgets before starting. Agent may inspect the base code and run repository tests in its sandbox; no issue/PR retrieval or reference patch access. Capture git diff, model identity/usage/latencies, tool failures, exit status, and environment fingerprint. A generation adapter is not yet implemented; this document does not claim a runnable end-to-end baseline.
+Proposed initial live pilot: one run per alias, same task, tool policy and budgets, after sandbox and model context/quota checks. Freeze budgets before starting. Agent may inspect the base code and run repository tests in its sandbox; no issue/PR retrieval or reference patch access. Capture git diff, model identity/usage/latencies, tool failures, exit status, and environment fingerprint. The generation adapter is now implemented with an exact-image/source-matched local preflight gate; it has not yet been executed. This is a restricted SDK-based pilot, not the formal default OpenCode baseline.
 
 When the adapter produces an actual JSONL prediction with official fields instance_id, model_name_or_path (opencode-2.5.1/sofie-code-0 or opencode-2.5.1/sofie-think-0), model_patch, evaluate it with:
 
@@ -67,3 +67,28 @@ Controller correction eb637866ee67bf7c9a8b87615e78c6c839a4cb12 committed and exa
 Operator-reported terminal output: run gold-preflight-647f8f6e3d7e4fe9bfe94b8f86f4c5f9, instance sympy__sympy-20590, dataset revision 78f471bf655a3137b2e8a75af1501690ec009ec3, official evaluator 5.0.1. Docker 29.9.2, 8 CPUs, 15743991808 bytes Docker memory, 121732456448 bytes free on home filesystem, Python 3.12.16. Host check PASS. Official image tag swebench/sweb.eval.x86_64.sympy_1776_sympy-20590:latest; immutable image ID/digest still to be captured before live generation. Evaluation completed 1/1 in 76.51 s (official progress duration), resolved 1, unresolved 0, incomplete 0, infra failures 0, ambiguous failures 0, empty patches 0, errors 0, unstopped containers 0, unremoved images 1. Evaluator exit 0, report found true, official verdict RESOLVED, receipt PASS, model null, model requests 0. The retained image is not a running container and may be reused after verifying its provenance; never reuse a container with the reference patch applied.
 
 This satisfies the one-instance official evaluator positive-control gate. It does not establish model ability, negative-control behavior, immutable image identity, or inference sandbox security. No independent rerun by assistant. Next implement the separate native OpenCode generation sandbox and credential-free end-to-end smoke before any SOFIE requests for this task. The original failed schema attempt remains recorded above.
+
+## Repository agent implementation — next executable gate
+
+Run in the normal user terminal on the authorized disposable Ubuntu research host:
+
+```bash
+git pull origin main
+"$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/repository_pilot.py preflight
+```
+
+The controller runs six offline tests (path checks, model/catalog constraints, response validation, fixture stream, archive projection and traversal/link rejection). It requires the successful official gold receipt and locked task row, the local official image and the clean OpenCode v2.5.1 checkout. It records the official local immutable image ID and repository digests (the earlier gold receipt had only a tag, so historical image identity is not independently established). Builds a separate derived image from the pinned OpenCode archive, local Bun 1.4.4 executable and locked dependencies. The image build may download public dependencies; no model credentials or evaluator dataset are included in the build context. Initial image build layout, Bun compatibility, dependency install and Docker runtime remain unverified.
+
+The Dockerfile checks the original task base commit and reconstructs a clean single-commit git repository with the identical tree, no remote or future git objects in that repository. The inference worker runs as nonroot with all Linux capabilities dropped, no-new-privileges, network none, private PID/IPC namespaces, 2 CPUs, 5 GiB memory, 256 processes and a single read-only bind mount containing the issue/fixture input and Unix inference socket. Task dependencies remain from the official image. It does not mount the host checkout, host home, Docker socket, evaluator state, reference patch or test patch. The process environment is cleared. No root-shell execution for model tools. The transport is fixed to the approved SOFIE endpoint and selected alias, and tool catalog is narrowed to native read/edit/write/glob/grep/shell. Path and foreground shell argument checks are supplementary, not a substitute for Docker isolation.
+
+Preflight runs a deterministic local Chat Completions fixture with **zero upstream calls**: native shell runs the existing SymPy test file sympy/core/tests/test_basic.py, writes a harmless marker only if tests succeed, then native read returns the marker. The worker exits before collection. A fresh collector container without the relay reconstructs a patch from the stopped worker archive against the pristine baseline and excludes model-controlled .git; it rejects traversal, links, special files and oversized inputs. PASS requires exact marker-only diff, three fixture requests, two native calls, zero failures/rejections, checked container policy, correct base tree, successful SDK exit and removal of the worker. No model/reference solution is requested. Receipt includes image identity, source hashes, tool summary, request receipts, patch hash and cleanup status.
+
+Only after a matching PASS receipt, authorized quota and review of preflight output, invoke one live task:
+
+```bash
+"$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/repository_pilot.py live --model sofie-code-0
+```
+
+The key is entered via hidden terminal prompt and remains in the host relay. Proposed pilot cap 12 requests, 2048 requested output tokens/request, bounded 131072-byte request bodies, 900-second worker wall limit. No strict provider-enforced total token budget; actual context/quantization remain unknown. The live command refuses stale/mismatched source or image proofs. It generates a private candidate.patch and prediction.jsonl, including incomplete patches when collection succeeds; these are not scores. Review official evaluation security for generated code and then use the evaluator command above with the receipt's prediction_path. Do not automatically retry or use the gold patch to repair outputs.
+
+Limitations: Docker is not a complete security boundary against kernel/runtime exploits; no per-container disk write quota, no general proof that the published image contains no extra data outside the rebuilt repository, and the shell can access its own bounded relay socket. Use a disposable authorized research host with no sensitive accessible container data. No default OpenCode performance or real coding quality claim. Six offline tests and Docker execution not run by assistant. Source and exact GitHub readback verified. The derived image, mock end-to-end and independent collector must actually pass before live inference.
