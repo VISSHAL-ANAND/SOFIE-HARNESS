@@ -1,6 +1,6 @@
 # P0.5a — Fixed-model native OpenCode coding pilot
 
-Status: original offline suite 16/16 PASS; first live attempt blocked before inference; corrected local SDK coding preflight PASS (18/18 offline; 855/855 evaluator); first live CODE B01 PASS (855/855); matched THINK B01 PASS (855/855); matched B02 PASS on both aliases (42/42 each); B03 pending. This is a constrained exploratory pilot, not the formal unmodified OpenCode performance baseline. The pinned upstream source is unmodified, but the SDK adapter, constrained tool set, relay and evaluator change the experiment environment. Preserve these settings for any matched comparison. Formal P0.5 remains gated on full qualification, approved deployment identity and a stronger workspace sandbox.
+Status: original offline suite 16/16 PASS; first live attempt blocked before inference; corrected local SDK coding preflight PASS (18/18 offline; 855/855 evaluator); first live CODE B01 PASS (855/855); matched THINK B01 PASS (855/855); matched B02 PASS on both aliases (42/42 each); matched B03 PASS on both aliases (99/99 each); initial six live model-task combinations complete. This is a constrained exploratory pilot, not the formal unmodified OpenCode performance baseline. The pinned upstream source is unmodified, but the SDK adapter, constrained tool set, relay and evaluator change the experiment environment. Preserve these settings for any matched comparison. Formal P0.5 remains gated on full qualification, approved deployment identity and a stronger workspace sandbox.
 
 ## First run
 
@@ -139,3 +139,33 @@ CODE totals: prompt 4617, completion 427, reported total 5044; upstream elapsed 
 | Tool failures | 0 | 0 |
 
 THINK used 11.80% fewer reported tokens across two tasks, but CODE used fewer on B02 (5044 vs 5391). This is exploratory descriptive evidence, not a statistically supported routing policy. Two tasks per model, sequential order, unknown server load and exact deployment identity; assertion vectors are not independent engineering tasks. The blocked initial B01 integration attempt remains documented separately. Next: B03 on both aliases with identical runner and budgets, subject to authorized quota. No formal baseline or harness improvement claim.
+
+## Matched live B03 — multi-file editing — 2026-12-16
+
+Operator-reported terminal evidence, repository revision a014a00; CODE manifest 04:25:00 UTC, THINK 04:25:17 UTC. All five reported source hashes match B01/B02. Pinned upstream d98c6c183c72d0f9aa66108721b2a27c04936df2, Bun 1.4.4, Python 3.14.4, UID 1000 isolation preflight PASS. Offline 18/18 PASS in both invocations (0.013 s and 0.009 s). Initial evaluator 34/99 FAIL; final 99/99 PASS for both. Each run: SDK exit 0, three successful upstream requests, zero relay rejections, feedback seen, four native tool calls, zero tool failures, three blocked SDK fetches (destinations unknown). All responses matched the selected alias and reported usage.
+
+| Model | Request | Prompt tokens | Completion tokens | Total tokens | Upstream ms |
+|---|---:|---:|---:|---:|---:|
+| CODE | 1 | 1446 | 59 | 1505 | 1225.55 |
+| CODE | 2 | 1574 | 139 | 1713 | 2142.81 |
+| CODE | 3 | 1744 | 93 | 1837 | 1585.82 |
+| THINK | 1 | 1476 | 75 | 1551 | 1340.67 |
+| THINK | 2 | 1620 | 139 | 1759 | 2149.87 |
+| THINK | 3 | 1790 | 128 | 1918 | 2120.88 |
+
+CODE totals: 4764 prompt, 291 completion, 5055 total tokens, 4954.18 ms summed upstream, 8428.18 ms overall. THINK totals: 4886 prompt, 342 completion, 5228 total tokens, 5611.42 ms summed upstream, 8609.84 ms overall. Both generated pricing.py SHA-256 942394261d1ab761831c7aa44336c410e64f3a7535ed296046093c111f5fa464 and rewards.py SHA-256 49aad7988665d69b49141182a79dbaced289a2a6bcb8f98c2ee348e2191b6ff5, consistent with byte-identical files. No generated source or credentials supplied/committed. No independent assistant rerun.
+
+## Initial pilot suite — completed
+
+| Task | CODE outcome | THINK outcome | CODE tokens | THINK tokens | CODE wall ms | THINK wall ms |
+|---|---|---|---:|---:|---:|---:|
+| B01 | PASS 855/855 | PASS 855/855 | 6472 | 4766 | 8009.51 | 6311.49 |
+| B02 | PASS 42/42 | PASS 42/42 | 5044 | 5391 | 9670.60 | 9255.64 |
+| B03 | PASS 99/99 | PASS 99/99 | 5055 | 5228 | 8428.18 | 8609.84 |
+| Total | 3/3 tasks | 3/3 tasks | 16571 | 15385 | 26108.29 | 24176.97 |
+
+Per-model evaluator vectors: 996/996. Total model-task combinations: 6/6 successful after correction; one earlier zero-upstream integration failure retained separately. CODE: 15559 prompt and 1012 completion tokens, 10 successful requests, 9 tool calls. THINK: 14403 prompt and 982 completion tokens, 9 successful requests, 8 tool calls. No tool failures or relay rejections in six successful runs. Aggregate: 31956 reported tokens, 19 actual upstream requests, 17 tool calls, 50285.26 ms summed overall durations. THINK used 7.16% fewer reported tokens and 7.40% less overall wall time than CODE on this specific suite; CODE used fewer tokens on B02 and B03. These comparisons are descriptive only: three synthetic tasks, one observation per model-task pair, sequential execution, unknown underlying model revisions/quantization/tokenizer and server load. All 996 assertion vectors per model are checks within three tasks, not independent engineering tasks. No claim of general model superiority, production safety, or harness speedup.
+
+### Next research gate
+
+Stop spending quota on the identical elementary tasks. Prepare a separate repository-level pilot with protected independent tests and stronger filesystem/process/network isolation; verify the isolation and deterministic end-to-end evaluation without live inference before enabling shell or generated-code execution. Include cross-module bugs, regressions, refactors and test-driven changes. Freeze task revisions, test/evaluator versions, tool policy, budgets and repetition plan; resolve institution model deployment identity and remaining capability qualification before formal baseline. Keep this completed constrained pilot distinct from formal unmodified OpenCode evaluation. No implementation of adaptive optimization approved by these data alone.
