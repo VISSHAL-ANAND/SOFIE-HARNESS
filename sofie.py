@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-VERSION = "0.2.0-dev"
+VERSION = "0.3.0-dev"
 SCHEMA = 3
 PIN = "d98c6c183c72d0f9aa66108721b2a27c04936df2"
 ENDPOINT = "https://llm.karunya.edu/v1/chat/completions"
@@ -314,7 +314,86 @@ def parser():
     run_spec.add_argument("id")
     run_spec.add_argument("task_id")
     run_spec.add_argument("--compact-context", action="store_true")
+    execute = sp.add_parser("execute", help="Execute approved specification with independent acceptance")
+    execute.add_argument("id")
+    execute.add_argument("--manifest", required=True, type=Path)
+    execute.add_argument("--budget", type=int, default=16)
+    execute.add_argument("--compact-context", action="store_true")
+    for action in ("workflow","resume","checkpoints","review","recover","abandon","rewind"):
+        command = sp.add_parser(action)
+        command.add_argument("id", help="Verified execution workflow ID")
+        if action=="rewind":
+            command.add_argument("checkpoint")
     return p
+
+
+def verified_command(root,args):
+    import sofie_workflow as wf
+    import sofie_verifier as verifier
+    import sofie_spec as spec
+    import sofie_engine as engine
+    import sofie_repository as repository
+    action=args.spec_action
+    if action=="execute":
+        with session_lock(root,args.id):
+            view=spec.load(root,args.id)
+            if not 1<=args.budget<=wf.MAX_BUDGET:
+                raise SofieError("Workflow request budget must be 1–128.")
+            with args.manifest.open("rb") as stream:
+                manifest=verifier.strict_json(stream.read(65537),65536)
+            verifier.validate_manifest(manifest,view)
+            before=repository.snapshot(root,view["scope"])
+            policy=engine.ExecutionPolicy(view["model"],"compact" if args.compact_context else "verbatim")
+            engine.approve_workflow(before,policy,manifest,args.budget)
+            engine.preflight_workflow(root,view)
+            key=engine.credential()
+            try:
+                rid=wf.create(root,view,manifest,before,policy.receipt(),verifier.identity(),args.budget)
+                print("SOFIE workflow ID: "+rid,file=sys.stderr)
+                result=engine.execute_workflow(root,rid,key)
+                emit(result)
+                return 0 if result["status"]=="VERIFIED" else 2
+            finally:
+                key=None
+    if action=="workflow":
+        emit(engine.current_workflow_summary(root,args.id))
+        return 0
+    if action=="checkpoints":
+        emit({"run_id":args.id,"historical":True,"checkpoints":wf.checkpoints(root,args.id)})
+        return 0
+    if action=="recover":
+        emit({"run_id":args.id,"status":wf.recover_inactive(root,args.id),
+              "automatic_replay":False})
+        return 0
+    row=wf.inspect(root,args.id)
+    with session_lock(root,row["spec_id"]):
+        if action=="review":
+            emit(wf.review(root,args.id))
+            return 0
+        if action in ("abandon","rewind"):
+            if not sys.stdin.isatty():
+                raise SofieError("Interactive checkpoint approval required.")
+            label=("Close inactive workflow and preserve its evidence" if action=="abandon"
+                   else "Rewind private checkpoint head to "+args.checkpoint)
+            if input(label+"; no budget refund [type YES]: ")!="YES":
+                raise SofieError("Operation cancelled.")
+            emit(wf.abandon(root,args.id) if action=="abandon" else wf.rewind(root,args.id,args.checkpoint))
+            return 0
+        row=wf.inspect(root,args.id)
+        with wf.transaction(root) as db:
+            view=wf.assert_current(root,wf.run_row(db,args.id),verifier.identity())
+        if row["status"]!="READY" or row["remaining"]<=0:
+            raise SofieError("Workflow is not eligible to resume; inspect status first.")
+        policy=engine.ExecutionPolicy(row["binding"]["policy"]["model"],row["binding"]["policy"]["context_policy"])
+        engine.approve_workflow(row["checkpoint"]["payload"]["files"],policy,row["binding"]["manifest"],row["remaining"])
+        engine.preflight_workflow(root,view)
+        key=engine.credential()
+        try:
+            result=engine.execute_workflow(root,args.id,key)
+            emit(result)
+            return 0 if result["status"]=="VERIFIED" else 2
+        finally:
+            key=None
 
 
 def main(argv=None):
@@ -328,7 +407,7 @@ def main(argv=None):
         if args.command == "doctor":
             emit({"version": VERSION, "python": sys.version.split()[0], "state_schema": SCHEMA,
                   "gateway": ENDPOINT, "runtime_pin": PIN, "runtime_execution": "SOURCE_SNAPSHOT_PREVIEW",
-                  "mode": "LOCAL_PREVIEW", "specification_engine": "VERSIONED_REVIEW_PREVIEW", "network_probe": False})
+                  "mode": "LOCAL_PREVIEW", "specification_engine": "VERIFIED_EXECUTION_PREVIEW", "network_probe": False})
             return 0
         start = args.project.expanduser().resolve()
         if args.command == "init":
@@ -341,7 +420,7 @@ def main(argv=None):
         if args.command == "status":
             emit({"project": str(root), "version": VERSION, "sessions": len(sessions(root)),
                   "coding_execution": "ISOLATED_CANDIDATE_PREVIEW", "verification": "REST_API_PROFILE_PREVIEW",
-                  "specification_engine": "VERSIONED_REVIEW_PREVIEW"})
+                  "specification_engine": "VERIFIED_EXECUTION_PREVIEW"})
         elif args.command == "session":
             if args.action == "new":
                 emit(get_session(root, create_session(root, args.task, args.model)))
@@ -375,6 +454,8 @@ def main(argv=None):
                     key = None
             elif args.spec_action == "show":
                 emit(spec.load(root, args.id))
+            elif args.spec_action in ("execute","workflow","resume","checkpoints","review","recover","abandon","rewind"):
+                return verified_command(root,args)
             else:
                 with session_lock(root, args.id):
                     view = spec.load(root, args.id)
@@ -502,7 +583,8 @@ def main(argv=None):
         return 0
     except (SofieError, OSError, sqlite3.Error, ValueError, getpass.GetPassWarning, subprocess.SubprocessError) as exc:
         safe = isinstance(exc, SofieError) or (type(exc).__module__, type(exc).__name__) in (
-            ("sofie_spec", "SpecError"), ("sofie_engine", "AdmissionError"))
+            ("sofie_spec", "SpecError"), ("sofie_engine", "AdmissionError"),
+            ("sofie_workflow", "WorkflowError"), ("sofie_verifier", "VerificationError"))
         print("SOFIE: " + (str(exc) if safe else type(exc).__name__), file=sys.stderr)
         return 2
     except KeyboardInterrupt:
