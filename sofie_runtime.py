@@ -62,16 +62,16 @@ class Mock:
         feedback = [m for m in body["messages"] if m["role"] == "tool"]
         step = self.step
         self.step += 1
-        if body["model"] != self.model or len(feedback) != step or step > 2:
+        if body["model"] != self.model or len(feedback) != step or step > 3:
             raise ValueError("preflight fixture mismatch")
-        if step == 2 and "SOFIE_NATIVE_PRODUCT_FIXTURE" not in json.dumps(feedback[-1]):
+        if step == 3 and "SOFIE_NATIVE_PRODUCT_FIXTURE" not in json.dumps(feedback[-1]):
             raise ValueError("preflight fixture mismatch")
         message = {"role": "assistant", "content": "Candidate ready"}
         finish = "stop"
-        if step < 2:
-            name = "write" if step == 0 else "read"
+        if step < 3:
+            name = "write" if step == 1 else "read"
             args = {"path": self.filename}
-            if step == 0:
+            if step == 1:
                 args["content"] = MARKER
             call = {"id": "product_fixture_" + str(step), "type": "function",
                     "function": {"name": name, "arguments": json.dumps(args)}}
@@ -237,7 +237,7 @@ def build(root, session, files, key=None):
             raise ValueError("native agent did not complete; inspect private worker.log")
         receipt["native_summary"] = rows[0]
         candidates = {f: copy_candidate(name, f) for f in files}
-        if mock and (receipt["requests"] != 3 or candidates[files[0]] != MARKER.encode()
+        if mock and (receipt["requests"] != 4 or candidates[files[0]] != MARKER.encode()
                      or any(candidates[f] for f in files[1:])):
             raise ValueError("native mock artifact mismatch")
         if not mock and any(not data.strip() for data in candidates.values()):
