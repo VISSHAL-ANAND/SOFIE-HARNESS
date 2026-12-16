@@ -1,0 +1,53 @@
+# Derived only from the pristine, local official task image. Never a gold-run container.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+USER root
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ARG BASE_COMMIT
+ARG AGENT_UID
+ARG AGENT_GID
+RUN set -eux; \
+    test "$(git -C /testbed rev-parse HEAD)" = "$BASE_COMMIT"; \
+    tree="$(git -C /testbed rev-parse HEAD^{tree})"; \
+    mkdir /tmp/sofie-clean-base; \
+    git -C /testbed archive HEAD | tar -xf - -C /tmp/sofie-clean-base; \
+    rm -rf /testbed; mv /tmp/sofie-clean-base /testbed; \
+    git -C /testbed init -q; \
+    git -C /testbed -c core.hooksPath=/dev/null add -f -A; \
+    test "$(git -C /testbed write-tree)" = "$tree"; \
+    git -C /testbed -c user.name=Baseline -c user.email=baseline@invalid \
+      -c core.hooksPath=/dev/null commit -qm 'Clean task baseline'; \
+    printf '%s\n' "$BASE_COMMIT" > /opt/sofie-base-commit; \
+    printf '%s\n' "$tree" > /opt/sofie-base-tree; \
+    test "$(git -C /testbed rev-list --all --count)" = 1; \
+    test -z "$(git -C /testbed remote)"
+# Use the task image's actual test environment; fail if layout is unsupported.
+RUN set -eux; \
+    envdir=""; \
+    for d in /opt/miniconda3/envs/testbed /opt/conda/envs/testbed /opt/miniconda/envs/testbed /root/miniconda3/envs/testbed; do \
+      if test -x "$d/bin/python"; then envdir="$d"; break; fi; \
+    done; \
+    test -n "$envdir"; \
+    ln -s "$envdir" /opt/sofie-test-env; \
+    test -x /opt/sofie-test-env/bin/python
+COPY bun /usr/local/bin/bun
+COPY opencode/ /opt/opencode/
+WORKDIR /opt/opencode
+# Public dependencies, no model credential or dataset in build context.
+RUN set -eux; \
+    test "$(bun --version)" = 1.4.4; \
+    mkdir /tmp/sofie-build-home; \
+    env -i HOME=/tmp/sofie-build-home PATH=/usr/local/bin:/usr/bin:/bin CI=1 \
+      bun install --frozen-lockfile; \
+    rm -rf /tmp/sofie-build-home
+COPY repository_agent.ts /opt/opencode/packages/sdk/test/sofie-repository.ts
+COPY repository_container.py /opt/sofie-container.py
+RUN set -eux; \
+    if ! getent group "$AGENT_GID" >/dev/null; then groupadd -g "$AGENT_GID" sofie-agent; fi; \
+    if ! getent passwd "$AGENT_UID" >/dev/null; then useradd -u "$AGENT_UID" -g "$AGENT_GID" -d /home/sofie-agent -s /bin/bash sofie-agent; fi; \
+    mkdir -p /home/sofie-agent; \
+    chown -R "$AGENT_UID:$AGENT_GID" /testbed /home/sofie-agent; \
+    chmod 700 /home/sofie-agent; \
+    chmod a+r /opt/sofie-container.py /opt/sofie-base-commit /opt/sofie-base-tree
+WORKDIR /testbed
+USER ${AGENT_UID}:${AGENT_GID}
