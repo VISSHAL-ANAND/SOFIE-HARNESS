@@ -237,7 +237,7 @@ def main():
                 report["sdk_exit"] = result.returncode
                 with relay.lock:
                     report.update(requests=relay.count, successful_requests=relay.success, rejected=relay.rejected,
-                                  feedback_seen=relay.feedback)
+                                  feedback_seen=relay.feedback, request_receipts=list(relay.receipts))
             finally:
                 relay.shutdown()
                 thread.join()
@@ -247,6 +247,11 @@ def main():
         except (OSError, UnicodeError, ValueError, TypeError, RecursionError):
             report["evaluation"] = {"status": "UNKNOWN", "reason": "evaluator_input_error"}
         report["elapsed_ms"] = round((time.monotonic() - started) * 1000, 2)
+        reported = [r.get("usage", {}).get("total_tokens") for r in report["request_receipts"]]
+        report["known_total_tokens"] = sum(t for t in reported if type(t) is int)
+        report["requests_with_usage"] = sum(type(t) is int for t in reported)
+        report["complete_token_total"] = (report["known_total_tokens"] if report["requests"] > 0 and
+                                           report["requests_with_usage"] == report["requests"] else None)
         report["status"] = ("PASS" if report["sdk_exit"] == 0 and report["evaluation"]["status"] == "PASS"
                             and report["requests"] > 0 and report["requests"] == report["successful_requests"]
                             and report["rejected"] == 0 and report["feedback_seen"] else "FAIL_OR_UNKNOWN")
