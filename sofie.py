@@ -315,6 +315,8 @@ def main(argv=None):
             runtime.approved_files(args.file)
             key = None
             if args.live:
+                if not runtime.mock_qualified(root, args.id, args.file):
+                    raise SofieError("Run a successful matching --mock build before live execution.")
                 if not sys.stdin.isatty():
                     raise SofieError("An interactive terminal is required for authorized live builds.")
                 print("SOFIE only; up to 8 requests, 1024 output tokens/request. Task text only; no host source uploaded.", file=sys.stderr)
