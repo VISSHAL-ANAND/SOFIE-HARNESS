@@ -58,6 +58,12 @@ Persistent checkout at ~/sofie-opencode-v2.5.1: isolation preflight and pinned c
 
 Runner revision 2278b0d3320e57ce9c9cdd2a29364ef08adb93e7 adds a credential-free npm registry HTTPS preflight (20-second request limit), 25-minute dependency install timeout and a dedicated persistent Bun package cache inside the disposable checkout's Git directory. A successful locked install is still required before executing SDK tests. Retry with the same checkout after connectivity recovers. These timeout/cache changes were read back from GitHub; actual runtime verification is pending. The timeout is an operational guard, not an estimate of completion time.
 
+## Third attempt — 2026-12-16 (operator-reported)
+
+The persistent checkout recovered: four packages installed in 19.23s. Network isolation preflight passed as UID 1000; mock self-tests 7/7 PASS in 0.527s. Actual SDK PASS records: E02-catalog-workspace, E02-catalog-global, E02-default-selection, E02-http-explicit, E02-http-default, E01-persistence-reopen. E03 failed the combined finished/toolSuccess/finalText assertion; the output did not establish which component failed. Six of seven SDK probe checks passed. This verifies basic mock inference and session retrieval after clean host reopen, not live SOFIE or crash recovery. No full agent tool success yet.
+
+Pinned [tool registry snapshot](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/core/src/tool.ts#L610-L655) can place registered tools inside Code Mode instead of advertising them directly. The mock recognizes a directly advertised probe_echo function, so the revised probe explicitly sets options.codemode=false for that synthetic tool, which is supported by [tool options](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/schema/src/tool.ts#L74-L96). This is a plausible source-level diagnosis, not a proven root cause. Added fixture-only event diagnostics, individual assertions, and mock request-shape traces (roles, stream flag, echo advertisement and finish reason; no message bodies, headers or credentials). Probe commit acf167f47bfdedb91449545c47d761066b1594b2; mock commit 62d4bb4b6d823857ded1943a3125f2cd49ca8c9b. Revised files were read back; no new execution claimed. Retry with same successful checkout; no new dependency setup should be required if marker and node_modules remain.
+
 ## Expected output if successful (not yet fully observed)
 
 Each probe prints a JSON PASS record only after its assertion succeeds:
