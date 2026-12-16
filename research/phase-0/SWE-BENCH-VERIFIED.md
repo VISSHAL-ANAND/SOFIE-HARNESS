@@ -1,6 +1,6 @@
 # P0.5b — Real repository benchmark: SWE-bench Verified
 
-Status: official evaluator preparation implemented; host preflight, dataset download and official grading NOT RUN. Live native OpenCode agent adapter for this environment is a subsequent gate. No model performance result yet.
+Status: host preflight PASS, initial dataset prepared, first gold preflight blocked by old dataset schema; v5-compatible snapshot and report handling corrected, rerun pending. Live native OpenCode agent adapter for this environment is a subsequent gate. No model performance result yet.
 
 ## First run — no SOFIE key required
 
@@ -21,10 +21,10 @@ This uses the official evaluator and downloads/builds its instance image as need
 
 ## Fixed pilot protocol
 
-- SWE-bench Verified snapshot: SWE-bench/SWE-bench_Verified revision fd80552a1f66168960a36eb84c498a0d535eacfb, test split. Verify 500 instances and exact row identity at runtime.
+- SWE-bench Verified snapshot: SWE-bench/SWE-bench_Verified revision 78f471bf655a3137b2e8a75af1501690ec009ec3, test split. Verify 500 instances and exact row identity at runtime.
 - Pilot: sympy__sympy-20590, sympy/sympy, the official documented installation smoke instance. Its base commit is obtained from the pinned dataset, not invented. Public exploratory example, not held-out or representative; possible model training contamination.
 - Official evaluator version 5.0.1 pinned; record resolved Python dependency versions, dataset file hashes and unique run ID. Record actual Docker image IDs/digests before agent measurement. Dependency versions are recorded, not yet a fully hashed lockfile. Use fresh evaluator working directories to prevent reuse of cached results across patches.
-- State stored privately outside project at ~/.local/state/sofie-swebench-verified. agent-input.json contains only instance_id, repo, base_commit and problem_statement. evaluator-instance.json contains private evaluator-side row, including reference patch, test patch, hints and grading fields. Never expose full row, cache, evaluation logs, gold results, controller working directory or solution files to agent.
+- State stored privately outside project at ~/.local/state/sofie-swebench-verified-v5. agent-input.json contains only instance_id, repo, base_commit and problem_statement. evaluator-instance.json contains private evaluator-side row, including reference patch, test patch, hints and grading fields. Never expose full row, cache, evaluation logs, gold results, controller working directory or solution files to agent.
 - Gold validation uses the official evaluator only, on a separate disposable evaluation container. It does not supply model training, tool output or prompt content. Do not use an agent workspace derived from a gold-run container.
 
 ## Next gate — native OpenCode generation
@@ -48,8 +48,16 @@ After the initial real-issue pilot, choose a predeclared stratified subset cover
 ## Sources and verification
 
 - Official package 5.0.1: https://pypi.org/project/swebench/5.0.1/
-- Dataset snapshot: https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified/commit/fd80552a1f66168960a36eb84c498a0d535eacfb
+- Dataset snapshot: https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified/commit/78f471bf655a3137b2e8a75af1501690ec009ec3
 - Official evaluator and prediction format: https://www.swebench.com/SWE-bench/guides/evaluation/
-- Official documentation confirms real repository patches, Docker grading, unique run IDs, and per-run resolved/unresolved results. Implementation uses the documented legacy module invocation and v5 results path; exact installed-package behavior still requires runtime check.
+- Official documentation confirms real repository patches, Docker grading, unique run IDs, and per-run resolved/unresolved results. Implementation uses the documented module invocation and exact v5.0.1 report filename with explicit report_dir. The new dataset is validated using the official make_test_spec before evaluation; runtime still requires a rerun.
 
 Controller and setup script committed and exact readback checked. Five offline tests authored but not executed by the reviewing assistant. No host/Docker access, downloaded dataset or evaluator run in this turn. No live requests.
+
+## First gold-preflight attempt and correction — 2026-12-16
+
+Operator-reported Docker 29.9.2, 8 CPUs, 15743991808 bytes Docker memory, 121725612032 bytes free on home filesystem (not necessarily Docker storage), Python 3.12.16, uv available. Host check PASS. Original run gold-preflight-99c8f3c7f0364be8a8d847f8c569f0a6 exited 1 with KeyError 'image' at official v5.0.1 make_test_spec. No grading report; verdict UNKNOWN; no model requests. Original dataset revision fd80552a1f66168960a36eb84c498a0d535eacfb predates v5 schema. Preserve original state and receipt.
+
+Upstream dataset history confirms commit b6ee4b821e7877f17d69c9810f96d82e04b54444 introduced image, eval_script, log_parser and eval_type; select official subsequent revision 78f471bf655a3137b2e8a75af1501690ec009ec3. This deliberately changes dataset revision before model measurement, not task selection or official evaluator version. New private default state directory suffixed -v5, original state untouched. Require official v5 fields and validate with make_test_spec before writing/using the lock. The exact v5.0.1 reporting.py source writes gold.<run_id>.json (or model name with slash replaced by double underscore), not logs/evaluation/<run_id>/results.json. Explicit report_dir and matching filename implemented; infrastructure/ambiguous/error IDs map to UNKNOWN. Source: https://github.com/SWE-bench/SWE-bench/blob/v5.0.1/swebench/harness/utils.py and https://github.com/SWE-bench/SWE-bench/blob/v5.0.1/swebench/harness/reporting.py; dataset history https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified/commits/main.
+
+Controller correction eb637866ee67bf7c9a8b87615e78c6c839a4cb12 committed and exact readback verified. Updated unit assertions and official dataset/spec compatibility are not yet executed. Rerun setup (reuse installed evaluator) then gold-preflight. No API key. Do not claim reference resolution until official report confirms it.
