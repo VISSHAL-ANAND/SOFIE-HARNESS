@@ -1,5 +1,7 @@
 """Offline product builder tests; no Docker or API invocation."""
 import io
+import base64
+import hashlib
 import json
 from pathlib import Path
 import tarfile
@@ -39,6 +41,40 @@ class RuntimeTests(unittest.TestCase):
                     archive("app.py", b"\0"), archive("app.py", b"x" * 8193)):
             with self.assertRaises(ValueError):
                 runtime.output_file(raw, "app.py")
+
+    def envelope(self, name="app.py", payload=b"x = 1\n"):
+        return {"kind": "sofie_candidate_export_v1", "files": [{
+            "name": name, "size": len(payload), "sha256": hashlib.sha256(payload).hexdigest(),
+            "base64": base64.b64encode(payload).decode("ascii")}]}
+
+    def test_candidate_envelope(self):
+        row = self.envelope()
+        self.assertEqual(runtime.decode_candidates([row], ["app.py"]), {"app.py": b"x = 1\n"})
+        empty = self.envelope(payload=b"")
+        self.assertEqual(runtime.decode_candidates([empty], ["app.py"]), {"app.py": b""})
+
+    def test_candidate_envelope_rejects_tampering(self):
+        cases = [[], [self.envelope(), self.envelope()], [self.envelope("../app.py")],
+                 [self.envelope(payload=b"\0")], [self.envelope(payload=b"x" * 8193)],
+                 [self.envelope(payload=b"\xff")]]
+        for key, value in (("sha256", "0" * 64), ("size", True), ("base64", "not valid!")):
+            row = self.envelope()
+            row["files"][0][key] = value
+            cases.append([row])
+        for rows in cases:
+            with self.assertRaises(ValueError):
+                runtime.decode_candidates(rows, ["app.py"])
+        row = self.envelope()
+        row["files"].append(row["files"][0].copy())
+        with self.assertRaises(ValueError):
+            runtime.decode_candidates([row], ["app.py", "test_app.py"])
+
+    def test_worker_export_wrapper_compiles(self):
+        compile(runtime.BOOT, "<worker-bootstrap>", "exec")
+        self.assertIn("os.O_NOFOLLOW", runtime.BOOT)
+        self.assertIn("stat.S_ISREG", runtime.BOOT)
+        self.assertIn("meta.st_nlink != 1", runtime.BOOT)
+        self.assertIn("if result.returncode != 0:", runtime.BOOT)
 
     def test_mock_native_sequence(self):
         fixture = runtime.Mock("sofie-code-0", "app.py")
