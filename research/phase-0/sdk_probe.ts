@@ -20,6 +20,8 @@ const plugin: NonNullable<OpenCode.CreateOptions["plugins"]>[number] = {
       editor.add({
         name: "probe_echo",
         description: "Echo the supplied value; research fixture only.",
+        // This mock emits a direct function call, not a Code Mode program.
+        options: { codemode: false },
         input: { type: "object", properties: { value: { type: "string" } }, required: ["value"], additionalProperties: false },
         async execute(input, context) {
           const value = (input as { value: string }).value
@@ -87,12 +89,27 @@ try {
   let toolSuccess = false
   let finalText = false
   for await (const event of sdk.experimental.session.log({ sessionID: session.id, follow: true })) {
-    if (event.type === "session.tool.success") toolSuccess = true
-    if (event.type === "session.text.ended" && event.data.text.includes("MOCK_TOOL_DONE")) finalText = true
+    // Diagnostic fields are limited to this synthetic fixture; never log live prompts or headers.
+    const diagnostic: Record<string, unknown> = { event: event.type }
+    if (event.type === "session.tool.input.started") diagnostic.tool = event.data.name
+    if (event.type === "session.step.ended") diagnostic.finish = event.data.finish
+    if (event.type === "session.tool.failed" || event.type === "session.step.failed") diagnostic.errorType = event.data.error.type
+    if (event.type === "session.tool.success") {
+      toolSuccess = event.data.id === "call_probe" || toolSuccess
+      diagnostic.callID = event.data.id
+    }
+    if (event.type === "session.text.ended") {
+      finalText ||= event.data.text.includes("MOCK_TOOL_DONE")
+      diagnostic.fixtureText = finalText ? "MOCK_TOOL_DONE" : event.data.text.includes("MOCK_READY") ? "MOCK_READY" : "other"
+    }
+    console.log(JSON.stringify(diagnostic))
     if (event.type === "session.execution.failed" || event.type === "session.execution.interrupted") throw new Error(event.type)
     if (event.type === "session.execution.succeeded") { finished = true; break }
   }
-  assert(finished && toolSuccess && finalText, "expected completed tool feedback loop")
+  console.log(JSON.stringify({ probe: "E03-diagnostic", finished, toolSuccess, finalText, echoCalls: calls.filter((c) => c.sessionID === session.id).length }))
+  assert(finished, "session did not reach execution success")
+  assert(toolSuccess, "expected durable success for mock call_probe")
+  assert(finalText, "expected MOCK_TOOL_DONE following tool result")
   assert.deepEqual(calls.filter((c) => c.sessionID === session.id), [{ sessionID: session.id, value: "hello" }])
   pass("E03-tool-round-trip")
 } finally {
