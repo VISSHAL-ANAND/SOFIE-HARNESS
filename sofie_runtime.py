@@ -11,6 +11,7 @@ import sys
 import tarfile
 import tempfile
 import threading
+import time
 import uuid
 from email.message import Message
 
@@ -19,11 +20,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "research" / "phase-0"))
 import coding_pilot as protocol
 import live_sdk_relay as transport
+from runtime import product_relay as controlled
 
 IMAGE = "sha256:2053673860dcda55e23245c21772a6479e8d1342b3f9e7ab85b2ceb50f11c785"
 WORKSPACE = "/tmp/sofie-product"
 ADAPTER = "/opt/opencode/packages/sdk/test/sofie-product.ts"
 CAP = 8
+OUTPUT_CAP = controlled.OUTPUT_CAP
+WORKER_TIMEOUT = 420
 MAX_FILE = 8192
 MARKER = "# SOFIE_NATIVE_PRODUCT_FIXTURE\n"
 
@@ -195,7 +199,8 @@ def decode_candidates(rows, files):
 
 def source_identity():
     paths = [Path(__file__), HERE / "runtime" / "product_agent.ts",
-             Path(protocol.__file__), Path(transport.__file__)]
+             Path(protocol.__file__), Path(transport.__file__),
+             Path(controlled.__file__), Path(controlled.ec.__file__)]
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 
 
@@ -245,7 +250,8 @@ def build(root, session, files, key=None):
     receipt = {"build_id": rid, "session_id": session["id"], "mode": "MOCK" if mock else "LIVE",
                "status": "FAILED_OR_UNKNOWN", "correctness": "UNKNOWN", "image": IMAGE,
                "model": session["model"], "files": files, "actual_upstream_attempts": 0,
-               "max_requests": CAP, "source_hashes": source_identity(),
+               "max_requests": CAP, "max_output_tokens_per_request": OUTPUT_CAP,
+               "source_hashes": source_identity(),
                "adapter_sha256": hashlib.sha256(adapter.read_bytes()).hexdigest()}
     created = False
     try:
@@ -255,11 +261,10 @@ def build(root, session, files, key=None):
                 "prompt": "Write and read the harmless fixture marker." if mock else session["task"],
                 "files": files}))
             sock = relay_path / "api.sock"
-            with transport.Relay(str(sock), session["model"], "mock-only" if mock else key,
-                prepare_request=protocol.prepare, max_requests=CAP,
-                validate_response=lambda raw, stream: protocol.validate_response(raw, stream, Path(WORKSPACE), files)) as relay:
-                if mock:
-                    relay.opener = Mock(session["model"], files[0])
+            controller = controlled.ProductController(CAP)
+            with controlled.Relay(str(sock), session["model"], "mock-only" if mock else key,
+                controller, lambda raw, stream: protocol.validate_response(raw, stream, Path(WORKSPACE), files),
+                mock_opener=Mock(session["model"], files[0]) if mock else None) as relay:
                 sock.chmod(0o600)
                 thread = threading.Thread(target=relay.serve_forever, daemon=True)
                 thread.start()
@@ -280,17 +285,30 @@ def build(root, session, files, key=None):
                     inspect = json.loads(subprocess.check_output(["docker", "inspect", name], timeout=30))[0]
                     assert_isolation(inspect, relay_path, adapter)
                     with (directory / "worker.log").open("wb") as log:
-                        result = subprocess.run(["docker", "start", "-a", name], stdout=log, stderr=subprocess.STDOUT,
-                                                timeout=180, check=False)
-                    receipt["worker_exit"] = result.returncode
+                        proc = subprocess.Popen(["docker", "start", "-a", name], stdout=log, stderr=subprocess.STDOUT)
+                        deadline = time.monotonic() + WORKER_TIMEOUT
+                        try:
+                            while proc.poll() is None:
+                                if controller.stop_requested.is_set() or time.monotonic() >= deadline:
+                                    receipt["worker_stop_reason"] = controller.snapshot()["stop_reason"] or "WORKER_TIMEOUT"
+                                    subprocess.run(["docker", "stop", "-t", "2", name], stdout=subprocess.DEVNULL,
+                                                   stderr=subprocess.DEVNULL, timeout=20, check=False)
+                                    break
+                                time.sleep(0.1)
+                            receipt["worker_exit"] = proc.wait(timeout=15)
+                        finally:
+                            if proc.poll() is None:
+                                proc.kill()
+                                proc.wait(timeout=10)
                 finally:
                     relay.shutdown()
                     thread.join(timeout=5)
                     relay.key = ""
-                    with relay.lock:
-                        receipt.update(requests=relay.count, accepted=relay.success,
-                                       rejected=relay.rejected, request_receipts=list(relay.receipts),
-                                       actual_upstream_attempts=0 if mock else relay.count)
+                    control = controller.snapshot()
+                    receipt.update(requests=control["attempts"], accepted=control["accepted"],
+                                   rejected=control["denied"] + relay.invalid_requests,
+                                   request_receipts=control["requests"], execution_control=control,
+                                   actual_upstream_attempts=0 if mock else control["attempts"])
         if subprocess.check_output(["docker", "inspect", "--format", "{{.State.Running}}", name],
                                    timeout=30).strip() != b"false":
             raise ValueError("worker still running")
@@ -310,8 +328,9 @@ def build(root, session, files, key=None):
             if isinstance(row, dict) and row.get("kind") == "sofie_candidate_export_v1":
                 exports.append(row)
         if (receipt["worker_exit"] != 0 or len(rows) != 1 or rows[0].get("status") != "COMPLETED"
-                or rows[0].get("toolFailures") != 0 or receipt["requests"] != receipt["accepted"]
-                or receipt["rejected"] or receipt["requests"] < 1):
+                or rows[0].get("toolFailures") != 0 or receipt["accepted"] < 1
+                or receipt["rejected"] or receipt["execution_control"]["in_flight"]
+                or receipt["execution_control"]["stop_reason"] or receipt.get("worker_stop_reason")):
             raise ValueError("native agent did not complete; inspect private worker.log")
         receipt["native_summary"] = rows[0]
         candidates = decode_candidates(exports, files)
