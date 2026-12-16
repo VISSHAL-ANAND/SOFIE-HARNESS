@@ -1,6 +1,6 @@
 # P0.5a — Fixed-model native OpenCode coding pilot
 
-Status: original offline suite 16/16 PASS; first live attempt blocked before inference; corrected local SDK coding preflight PASS (18/18 offline; 855/855 evaluator); first live CODE B01 PASS (855/855); matched THINK pilot pending. This is a constrained exploratory pilot, not the formal unmodified OpenCode performance baseline. The pinned upstream source is unmodified, but the SDK adapter, constrained tool set, relay and evaluator change the experiment environment. Preserve these settings for any matched comparison. Formal P0.5 remains gated on full qualification, approved deployment identity and a stronger workspace sandbox.
+Status: original offline suite 16/16 PASS; first live attempt blocked before inference; corrected local SDK coding preflight PASS (18/18 offline; 855/855 evaluator); first live CODE B01 PASS (855/855); matched THINK B01 PASS (855/855); B02/B03 pending. This is a constrained exploratory pilot, not the formal unmodified OpenCode performance baseline. The pinned upstream source is unmodified, but the SDK adapter, constrained tool set, relay and evaluator change the experiment environment. Preserve these settings for any matched comparison. Formal P0.5 remains gated on full qualification, approved deployment identity and a stronger workspace sandbox.
 
 ## First run
 
@@ -44,7 +44,7 @@ All tasks are synthetic, deterministic and use a fresh workspace. They deliberat
 
 The private JSON report in the operator home directory contains model/task IDs, source hashes, initial/final evaluator counts, SDK exit, request receipts, known token sums and null complete token totals when usage is missing, final file hashes and overall wall duration. Wall duration includes setup and possible sudo confirmation, not purely inference time. Logs include native tool counts/failures and blocked SDK fetch counts. The transient source workspace is removed; preserve the sanitized report and relevant terminal output before the next run. No raw prompts, keys, responses or generated source are committed by the runner. Interrupted runs may lack a final JSON report; preserve their terminal output and label UNKNOWN.
 
-Original offline suite: operator reported 16/16 PASS twice (0.008 s and 0.009 s). Revised suite contains 18 tests (six evaluator, seven relay, five pilot); all 18 passed on the operator's machine in 0.010 s. Local revised SDK read/write path passed; broader permission behavior remains unverified; live CODE B01 evidence is recorded below. Source readback verified. The successful prior live arithmetic smoke does not establish this pilot passes.
+Original offline suite: operator reported 16/16 PASS twice (0.008 s and 0.009 s). Revised suite contains 18 tests (six evaluator, seven relay, five pilot); all 18 passed on the operator's machine in 0.010 s. Local revised SDK read/write path passed; broader permission behavior remains unverified; live CODE and THINK B01 evidence is recorded below. Source readback verified. The successful prior live arithmetic smoke does not establish this pilot passes.
 
 Next after successful B01: run matched B01 on THINK; then B02/B03, inspect failure types and freeze a broader development suite; establish sandboxed real-repository bug/feature/refactor/test tasks and a protected evaluator; preregister repeated runs, identical budgets and baseline configuration before formal measurement. Keep raw pilot results distinct from subsequent scientific baseline and holdout. No model quality or improvement claims until controlled coding evaluations.
 
@@ -78,4 +78,35 @@ Initial evaluator 510/855 FAIL; final 855/855 PASS. Actual upstream attempts 4/8
 
 This is one successful live synthetic bug-fix task under the restricted pilot configuration, not 855 independent coding tasks or a formal performance baseline. The initial zero-request integration failure remains recorded separately. Input tokens represent 95.46% of provider-reported total; prompt tokens increased from 1424 to 1667 across requests. Investigate repeated context, tool schemas and system instructions through controlled ablations; no attribution of exact overhead, cache behavior, or measured improvement is yet supported. The final solution hash differs from the deterministic preflight reference; evaluation, not hash equality, determines correctness. No raw solution or credentials committed.
 
-Next: matched B01 on sofie-think-0 under unchanged configuration, if quota permits; then review both results before B02/B03. Formal baseline, stronger sandbox, full model qualification and held-out evaluation remain open.
+The matched THINK B01 result is recorded below. Next, extend the exploratory task coverage with B02/B03. Formal baseline, stronger sandbox, full model qualification and held-out evaluation remain open.
+
+## Matched live B01 — SOFIE THINK — 2026-12-16
+
+Operator-reported terminal evidence, manifest 04:20:45 UTC, repository revision db7d361. All five reported source hashes identical to the successful CODE B01 and local preflight. Pinned OpenCode, Bun 1.4.4, Python 3.14.4, network isolation UID 1000, and offline 18/18 PASS (0.009 s). Exact deployment revision and quantization unknown.
+
+| Request | Prompt tokens | Completion tokens | Total tokens | Upstream elapsed ms |
+|---|---:|---:|---:|---:|
+| 1 | 1456 | 26 | 1482 | 849.07 |
+| 2 | 1524 | 76 | 1600 | 1342.66 |
+| 3 | 1618 | 66 | 1684 | 1212.41 |
+| Total | 4598 | 168 | 4766 | 3404.14 |
+
+Initial evaluator 510/855 FAIL; final 855/855 PASS. Actual upstream attempts 3/8, successful 3/3, rejected 0, feedback seen, SDK exit 0. Two native tool calls, zero tool failures, three blocked SDK fetches (destinations unknown). Each primary request narrowed four advertised tools to edit/read/write; all returned model aliases matched and usage was present. Overall elapsed 6311.49 ms, including setup. Final limits.py SHA-256 92712716ad57b7dbdd97566faf64dda7597f5a18baa297d3168bf6fc9cd9b199. Raw generated source not retained in supplied report. No independent assistant rerun.
+
+### Matched descriptive comparison
+
+| Metric | CODE | THINK |
+|---|---:|---:|
+| Verified task outcome | PASS | PASS |
+| Input tokens | 6178 | 4598 |
+| Output tokens | 294 | 168 |
+| Total reported tokens | 6472 | 4766 |
+| Overall elapsed ms | 8009.51 | 6311.49 |
+| Upstream elapsed sum ms | 4556.74 | 3404.14 |
+| Requests | 4 | 3 |
+| Tool calls | 3 | 2 |
+| Tool failures | 0 | 0 |
+
+Relative to CODE, THINK consumed 26.36% fewer reported total tokens, 21.20% less overall wall time and 25% fewer API requests on this one matched task. The 855 vectors per solution are not independent tasks. The two models ran sequentially, not randomized; serving load and tokenizer/deployment identities are not controlled. Differences cannot establish inherent model superiority or predict other tasks. This suggests measuring task-specific model efficiency instead of routing by model name. It is not a harness improvement measurement.
+
+Next: run B02 on both models with unchanged runner and fresh workspaces, subject to authorized quota, then review before B03. Each run has at most eight upstream requests; no additional repetitions merely to confirm B01 plumbing. Formal baseline, full qualification and stronger sandbox remain open.
