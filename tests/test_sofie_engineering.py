@@ -58,7 +58,7 @@ class EngineeringTests(unittest.TestCase):
                  patch.object(eng,"load_candidate",return_value={}), \
                  patch("builtins.print"), patch.object(eng,"evaluate",return_value=passed):
                 outcomes=iter([fail,passed])
-                result=eng.run(root,session,"fixture-key",builder=build,evaluator=lambda *args:next(outcomes))
+                result=eng.run(root,session,"fixture-key",builder=build,evaluator=lambda *args:next(outcomes), readiness=lambda *args:{"status":"PASS"})
             self.assertEqual(result["status"],"VERIFIED_PROFILE")
             self.assertEqual(len(calls),2)
             self.assertIn("Independent failed checks: create",calls[1])
@@ -77,9 +77,23 @@ class EngineeringTests(unittest.TestCase):
             with patch.object(eng.runtime,"mock_qualified",return_value=True), \
                  patch.object(eng,"load_candidate",return_value={}),patch("builtins.print"):
                 result=eng.run(root,session,"fixture-key",builder=build,
-                               evaluator=lambda *args:{"status":"UNKNOWN"})
+                               evaluator=lambda *args:{"status":"UNKNOWN"}, readiness=lambda *args:{"status":"PASS"})
             self.assertEqual(result["status"],"VERIFICATION_BLOCKED")
             self.assertEqual(len(result["rounds"]),1)
+
+    def test_verifier_block_prevents_inference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/".sofie").mkdir(mode=0o700)
+            session={"id":"a"*32,"model":"sofie-code-0","task":"REST API"}
+            def blocked_builder(*args):
+                self.fail("Inference attempted before readiness")
+            with patch.object(eng.runtime,"mock_qualified",return_value=True),patch("builtins.print"):
+                result=eng.run(root,session,"fixture-key",builder=blocked_builder,
+                               readiness=lambda *args:{"status":"BLOCKED"})
+            self.assertEqual(result["status"],"VERIFIER_NOT_READY")
+            self.assertEqual(result["rounds"],[])
+            self.assertEqual(result["known_upstream_attempts"],0)
 
     def test_mock_receipt_not_live_candidate(self):
         with self.assertRaises(ValueError):
