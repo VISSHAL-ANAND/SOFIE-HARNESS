@@ -430,3 +430,28 @@ def verify(files,manifest,view,task_ids,*,runner=docker_observe):
     except (ValueError,TypeError,KeyError,RuntimeError,OSError,AttributeError):
         result.update(status="UNKNOWN",reason="INCOMPLETE_OR_INVALID_OBSERVATIONS",checks=[])
     return result
+
+
+def readiness():
+    """Credential-free positive/negative control on the real isolated adapter."""
+    sha="0"*64
+    view={"status":"APPROVED","sha256":sha,"scope":["math_ops.py","text_ops.py"],
+          "document":{"tasks":[{"id":"T1","requirements":["R1","R2"]}]}}
+    checks=[{"id":"C1","task_id":"T1","requirement_id":"R1","module":"math_ops","function":"add",
+             "kind":"example","args":[3,4],"kwargs":{},"expected":7},
+            {"id":"C2","task_id":"T1","requirement_id":"R2","module":"text_ops","function":"clean",
+             "kind":"example","args":[" a "],"kwargs":{},"expected":"a"},
+            {"id":"C3","task_id":"T1","requirement_id":"R1","module":"math_ops","function":"add",
+             "kind":"property","predicate":"commutative",
+             "generator":{"version":"int-v1","seed":27,"cases":3,"low":-10,"high":10}}]
+    manifest={"schema_version":1,"adapter":ADAPTER,"spec_sha256":sha,"checks":checks}
+    good={"math_ops.py":"def add(a,b):\n    return a+b\n",
+          "text_ops.py":"def clean(s):\n    return s.strip()\n"}
+    bad={**good,"text_ops.py":"def clean(s):\n    print('PASS')\n    return s\n"}
+    positive=verify(good,manifest,view,["T1"])
+    if positive["status"]!="PASS":
+        return {"status":"BLOCKED","positive":positive}
+    negative=verify(bad,manifest,view,["T1"])
+    ok=(negative["status"]=="FAIL" and negative["container_removed"] is True
+        and [g["id"] for g in negative["checks"] if g["status"]=="FAIL"]==["C2"])
+    return {"status":"PASS" if ok else "BLOCKED","positive":positive,"negative":negative}
