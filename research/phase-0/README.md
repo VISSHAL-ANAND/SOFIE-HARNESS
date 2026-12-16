@@ -64,7 +64,27 @@ The persistent checkout recovered: four packages installed in 19.23s. Network is
 
 Pinned [tool registry snapshot](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/core/src/tool.ts#L610-L655) can place registered tools inside Code Mode instead of advertising them directly. The mock recognizes a directly advertised probe_echo function, so the revised probe explicitly sets options.codemode=false for that synthetic tool, which is supported by [tool options](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/schema/src/tool.ts#L74-L96). This is a plausible source-level diagnosis, not a proven root cause. Added fixture-only event diagnostics, individual assertions, and mock request-shape traces (roles, stream flag, echo advertisement and finish reason; no message bodies, headers or credentials). Probe commit acf167f47bfdedb91449545c47d761066b1594b2; mock commit 62d4bb4b6d823857ded1943a3125f2cd49ca8c9b. Revised files were read back; no new execution claimed. Retry with same successful checkout; no new dependency setup should be required if marker and node_modules remain.
 
-## Expected output if successful (not yet fully observed)
+## Fourth attempt — 2026-12-16 (operator-reported): PASS
+
+Revision 973b9cc; upstream d98c6c183c72d0f9aa66108721b2a27c04936df2; Linux x64, Bun 1.4.4, Python 3.14.4. The runner reused previously installed research dependencies; isolation preflight passed with UID 1000. Mock fixture self-tests: 7/7 PASS in 0.524s. The HTTPError cleanup ResourceWarning remains nonfatal.
+
+All seven SDK checks passed:
+
+| Check | Observed result |
+|---|---|
+| E02-catalog-workspace | PASS |
+| E02-catalog-global | PASS |
+| E02-default-selection | PASS |
+| E02-http-explicit | PASS |
+| E02-http-default | PASS |
+| E01-persistence-reopen | PASS |
+| E03-tool-round-trip | PASS |
+
+Trace: two stateless streamed requests with user-only messages returned stop; after reopening the host, primary session request contained system/user roles and advertised probe_echo, finish tool_calls. Durable events recorded tool input, call, and success for call_probe. The next request had system/user/assistant/tool roles and returned stop; session.text.ended identified MOCK_TOOL_DONE, followed by execution.succeeded. Diagnostic: finished=true, toolSuccess=true, finalText=true, echoCalls=1. The revised direct-tool fixture works; the previous run lacked enough trace data to prove its exact root cause.
+
+Evidence provenance: terminal output supplied by operator, not independently rerun by the reviewing assistant. No full upstream suite, live SOFIE request, production isolation proof, crash-replay guarantee or benchmark result. E01/E02/E03 are smoke scenarios only; P0.1 and extension-boundary decision remain open. Continue P0.4 authorized model qualification in parallel with remaining source/negative tests and P0.2/P0.3 research.
+
+## Smoke test acceptance criteria (observed in fourth attempt)
 
 Each probe prints a JSON PASS record only after its assertion succeeds:
 
