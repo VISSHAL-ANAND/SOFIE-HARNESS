@@ -148,9 +148,38 @@ def copy_candidate(name, filename):
             proc.wait()
 
 
+def source_identity():
+    paths = [Path(__file__), HERE / "runtime" / "product_agent.ts",
+             Path(protocol.__file__), Path(transport.__file__)]
+    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+
+
+def mock_qualified(root, session_id, files):
+    state = root / ".sofie" / "builds"
+    if state.is_symlink() or not state.is_dir() or state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
+        return False
+    expected = source_identity()
+    for p in state.glob("*/receipt.json"):
+        try:
+            if p.is_symlink() or p.parent.is_symlink() or p.stat().st_size > 262144:
+                continue
+            row = json.loads(p.read_text())
+            if (row.get("session_id") == session_id and row.get("mode") == "MOCK"
+                    and row.get("status") == "MOCK_PASS" and row.get("image") == IMAGE
+                    and row.get("files") == files and row.get("container_removed") is True
+                    and row.get("source_hashes") == expected
+                    and row.get("actual_upstream_attempts") == 0):
+                return True
+        except (OSError, ValueError, AttributeError):
+            continue
+    return False
+
+
 def build(root, session, files, key=None):
     files = approved_files(files)
     mock = key is None
+    if not mock and not mock_qualified(root, session["id"], files):
+        raise ValueError("Successful matching native mock build required before live build.")
     if os.geteuid() == 0:
         raise ValueError("Run as a normal user.")
     # Hard-coded local image identity, no pulls or Docker builds.
@@ -171,7 +200,8 @@ def build(root, session, files, key=None):
     receipt = {"build_id": rid, "session_id": session["id"], "mode": "MOCK" if mock else "LIVE",
                "status": "FAILED_OR_UNKNOWN", "correctness": "UNKNOWN", "image": IMAGE,
                "model": session["model"], "files": files, "actual_upstream_attempts": 0,
-               "max_requests": CAP, "adapter_sha256": hashlib.sha256(adapter.read_bytes()).hexdigest()}
+               "max_requests": CAP, "source_hashes": source_identity(),
+               "adapter_sha256": hashlib.sha256(adapter.read_bytes()).hexdigest()}
     created = False
     try:
         with tempfile.TemporaryDirectory(prefix="sofie-product-") as tmp:
