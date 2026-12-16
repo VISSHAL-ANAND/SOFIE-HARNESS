@@ -1,0 +1,171 @@
+"""RE-01 real local Git object tests; no Docker, network or inference."""
+from dataclasses import replace
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+import zlib
+
+import sofie_git_snapshot as snap
+
+
+class GitSnapshotTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name)/"repo"
+        self.root.mkdir()
+        self.git("init","-q","--object-format=sha1")
+        self.git("config","user.name","Fixture")
+        self.git("config","user.email","fixture@example.invalid")
+
+    def git(self,*args,input=None):
+        return subprocess.check_output(["git","-C",str(self.root),*args],input=input,
+                                       stderr=subprocess.DEVNULL,env=snap.git_environment(),timeout=10)
+
+    def commit(self):
+        self.git("add","-f","-A")
+        self.git("commit","-qm","fixture")
+        return self.git("rev-parse","HEAD").decode().strip()
+
+    def source(self,name,data,mode=0o644):
+        path=self.root/name
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_bytes(data)
+        path.chmod(mode)
+
+    def baseline(self):
+        self.source("src/app.py",b"print('original')\n")
+        self.source("run.sh",b"#!/bin/sh\nexit 0\n",0o755)
+        self.source("data.bin",b"\x00\xff\x01")
+        return self.commit()
+
+    def test_exact_commit_ignores_dirty_untracked_and_export_attributes(self):
+        self.source(".gitattributes",b"src/app.py export-ignore\n")
+        commit=self.baseline()
+        index=(self.root/".git/index").read_bytes()
+        self.source("src/app.py",b"dirty\n")
+        self.source(".env",b"untracked private data")
+        s=snap.capture(self.root,commit)
+        self.assertEqual(s.tree,self.git("rev-parse",commit+"^{tree}").decode().strip())
+        self.assertEqual({e.path:e.data for e in s.entries},
+                         {".gitattributes":b"src/app.py export-ignore\n","src/app.py":b"print('original')\n",
+                          "run.sh":b"#!/bin/sh\nexit 0\n","data.bin":b"\x00\xff\x01"})
+        self.assertEqual((self.root/".git/index").read_bytes(),index)
+        self.assertEqual((self.root/"src/app.py").read_bytes(),b"dirty\n")
+        self.assertEqual(s.digest(),snap.capture(self.root,commit).digest())
+
+    def test_export_requires_exact_approval_and_preserves_bytes_and_exec_bit(self):
+        commit=self.baseline()
+        s=snap.capture(self.root,commit)
+        parent=Path(self.tmp.name)/"private"
+        parent.mkdir(mode=0o700)
+        with self.assertRaises(snap.SnapshotError):
+            snap.export(s,parent,"0"*64)
+        self.assertEqual(list(parent.iterdir()),[])
+        receipt=snap.export(s,parent,s.digest())
+        out=Path(receipt["source"])
+        self.assertFalse((out/".git").exists())
+        self.assertEqual((out/"data.bin").read_bytes(),b"\x00\xff\x01")
+        self.assertEqual((out/"run.sh").stat().st_mode&0o777,0o700)
+        self.assertEqual((out/"src/app.py").stat().st_mode&0o777,0o600)
+        self.assertEqual(receipt["manifest_sha256"],s.digest())
+        self.assertEqual(snap.sha((out.parent/"manifest.json").read_bytes().rstrip(b"\n")),s.digest())
+        self.assertFalse(receipt["project_modified"])
+
+    def test_export_rejects_changed_blob_and_cleans_private_output(self):
+        s=snap.capture(self.root,self.baseline())
+        e=s.entries[0]
+        tampered=replace(s,entries=(replace(e,data=b"changed"),)+s.entries[1:])
+        parent=Path(self.tmp.name)/"private"
+        parent.mkdir(mode=0o700)
+        with self.assertRaises(snap.SnapshotError):
+            snap.export(tampered,parent,tampered.digest())
+        self.assertEqual(list(parent.iterdir()),[])
+
+    def test_ref_abbreviation_subdirectory_and_tree_oid_refused(self):
+        commit=self.baseline()
+        tree=self.git("rev-parse",commit+"^{tree}").decode().strip()
+        for revision in ("HEAD",commit[:12],tree,"0"*40):
+            with self.subTest(revision=revision),self.assertRaises(snap.SnapshotError):
+                snap.capture(self.root,revision)
+        with self.assertRaises(snap.SnapshotError):
+            snap.capture(self.root/"src",commit)
+
+    def test_sensitive_tracked_paths_refused_not_silently_excluded(self):
+        self.source(".env.production",b"synthetic")
+        commit=self.commit()
+        with self.assertRaises(snap.SnapshotError):
+            snap.capture(self.root,commit)
+
+    def test_symlink_and_gitlink_refused(self):
+        self.source("app.py",b"x=1")
+        commit=self.commit()
+        (self.root/"link.py").symlink_to("app.py")
+        linked=self.commit()
+        with self.assertRaises(snap.SnapshotError):
+            snap.capture(self.root,linked)
+        (self.root/"link.py").unlink()
+        self.git("add","-A")
+        self.git("update-index","--add","--cacheinfo","160000,"+commit+",submodule")
+        self.git("commit","-qm","gitlink")
+        sub=self.git("rev-parse","HEAD").decode().strip()
+        with self.assertRaises(snap.SnapshotError):
+            snap.capture(self.root,sub)
+
+    def test_limits_reject_rather_than_truncate(self):
+        commit=self.baseline()
+        for name,value in (("MAX_FILE",2),("MAX_BYTES",5),("MAX_FILES",2),("MAX_DIRS",1),("MAX_TREE_BYTES",10)):
+            with self.subTest(bound=name),patch.object(snap,name,value),self.assertRaises(snap.SnapshotError):
+                snap.capture(self.root,commit)
+
+    def test_git_replace_and_inherited_repository_environment_ignored(self):
+        commit=self.baseline()
+        self.source("src/app.py",b"changed\n")
+        other=self.commit()
+        self.git("replace",commit,other)
+        with patch.dict(os.environ,{"GIT_DIR":"/missing","GIT_WORK_TREE":"/missing",
+                                    "GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"core.fsmonitor",
+                                    "GIT_CONFIG_VALUE_0":"/missing-hook"}):
+            s=snap.capture(self.root,commit)
+        self.assertEqual(next(e.data for e in s.entries if e.path=="src/app.py"),b"print('original')\n")
+        self.assertEqual(s.commit,commit)
+
+    def test_object_bytes_must_match_git_identity(self):
+        commit=self.baseline()
+        oid=self.git("rev-parse","HEAD:src/app.py").decode().strip()
+        loose=self.root/".git/objects"/oid[:2]/oid[2:]
+        loose.write_bytes(zlib.compress(b"blob 4\0oops"))
+        with self.assertRaises(snap.SnapshotError):
+            snap.capture(self.root,commit)
+
+    def test_path_policy_and_tree_framing(self):
+        for name in ("../x","a/../x","/x","x/.git/config","x/.sofie/db","x/.env.local",
+                     "api_key.txt","x/id_ed25519","x\\y","a/\x01b","a/é","a/ ","a/."):
+            with self.subTest(name=name),self.assertRaises(snap.SnapshotError):
+                snap.valid_path(name)
+        for raw in (b"100644 x",b"100644 x\0"+b"a"*19,
+                    b"120000 x\0"+b"a"*20,
+                    (b"100644 x\0"+b"a"*20)*2):
+            with self.assertRaises(snap.SnapshotError):
+                list(snap.tree_records(raw,"sha1"))
+
+    def test_export_parent_must_be_private_not_symlink(self):
+        s=snap.capture(self.root,self.baseline())
+        parent=Path(self.tmp.name)/"public"
+        parent.mkdir(mode=0o755)
+        parent.chmod(0o755)
+        with self.assertRaises(snap.SnapshotError):
+            snap.export(s,parent,s.digest())
+        link=Path(self.tmp.name)/"link"
+        link.symlink_to(parent,target_is_directory=True)
+        with self.assertRaises(snap.SnapshotError):
+            snap.export(s,link,s.digest())
+
+
+if __name__=="__main__":
+    unittest.main()
