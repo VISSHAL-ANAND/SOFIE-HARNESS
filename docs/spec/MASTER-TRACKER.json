@@ -185,12 +185,13 @@
       "depends_on": [
         "M01.1"
       ],
-      "state": "READY",
+      "state": "IN_PROGRESS",
       "requirements_owned": [],
       "legacy_tasks_owned": [],
       "evidence": [],
       "blockers": [],
-      "external_gate": null
+      "external_gate": null,
+      "execution_base": "f7608a1"
     },
     {
       "id": "M01.3",
@@ -2135,6 +2136,10 @@
     {
       "date": "2026-12-16",
       "reason": "M01.1 accepted within specified scope; CI 117/117 plus actual committed repository capture. Advance M01.2 without revising plan."
+    },
+    {
+      "date": "2026-12-16",
+      "reason": "Operator authorized sequential M01 sprint: M01.2, then M01.3, then M01.4 only on accepted predecessor. No live inference."
     }
   ]
 }
