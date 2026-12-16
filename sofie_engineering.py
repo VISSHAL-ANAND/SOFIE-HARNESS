@@ -281,12 +281,28 @@ def evaluate(files, directory):
             "scope":"rest-api/v1 only; authored tests are not independent evidence"}
 
 
+def verifier_readiness(directory):
+    # Negative control: intentionally not a REST implementation. Establish
+    # that the test runtime starts, observes real HTTP failures, and can run
+    # a nonempty unittest suite before spending any model requests.
+    files = {
+        "app.py": 'def app(environ, start_response):\n    start_response("503 Service Unavailable", [("Content-Type", "application/json")])\n    return [b"{}"]\n',
+        "test_app.py": 'import unittest\nclass Smoke(unittest.TestCase):\n    def test_smoke(self):\n        self.assertEqual(1, 1)\n',
+    }
+    result=evaluate(files,directory)
+    checks=result["http"].get("checks",[])
+    ok=(result["http"]["status"]=="FAIL" and len(checks)==len(CASES)
+        and all(c.get("observed_status")==503 and c["pass"] is False for c in checks)
+        and result["authored_tests"]["status"]=="PASS")
+    return {"status":"PASS" if ok else "BLOCKED","negative_control":result}
+
+
 def repair_feedback(result):
     failed=[c["id"] for c in result["http"].get("checks",[]) if not c["pass"]]
     return "Independent failed checks: "+(", ".join(failed) or "none")+". Authored unittest suite: "+result["authored_tests"]["status"]+". Regenerate both files to satisfy the same contract."
 
 
-def run(root, session, key, max_repairs=1, *, builder=runtime.build, evaluator=evaluate):
+def run(root, session, key, max_repairs=1, *, builder=runtime.build, evaluator=evaluate, readiness=verifier_readiness):
     if type(max_repairs) is not int or max_repairs not in (0,1):
         raise ValueError("At most one repair is supported.")
     if session["model"] not in runtime.protocol.MODELS or not key:
@@ -307,6 +323,14 @@ def run(root, session, key, max_repairs=1, *, builder=runtime.build, evaluator=e
     save(path,report)
     feedback=""
     try:
+        print("SOFIE engineering: isolated verifier readiness",flush=True)
+        ready_dir=directory/"verifier-readiness"
+        ready_dir.mkdir(mode=0o700)
+        report["verifier_readiness"]=readiness(ready_dir)
+        save(path,report)
+        if report["verifier_readiness"]["status"]!="PASS":
+            report["status"]="VERIFIER_NOT_READY"
+            return report
         for index in range(max_repairs+1):
             report.update(status="RUNNING",correctness="UNKNOWN")
             save(path,report)
