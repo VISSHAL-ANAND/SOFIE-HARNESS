@@ -278,6 +278,12 @@ def parser():
     export_repo.add_argument("--commit", required=True)
     export_repo.add_argument("--approve", required=True, help="Exact manifest SHA-256 from repo inspect")
     export_repo.add_argument("--output-parent", required=True, type=Path, help="Existing private output directory")
+    disclosure = rp.add_parser("disclosure", help="Review exact private artifact and disclosure policy; no inference")
+    disclosure.add_argument("--artifact", required=True, help="Manifest SHA-256 of locally exported artifact")
+    disclosure.add_argument("--store", required=True, type=Path, help="Private artifact store")
+    disclosure.add_argument("--model", choices=MODELS, default=MODELS[0])
+    disclosure.add_argument("--exclude", action="append", default=[], help="Additional exact denied path or subtree")
+    disclosure.add_argument("--operation", help="Optional exact operation ID; preview does not grant disclosure")
     session = sub.add_parser("session", help="Durable local engineering sessions")
     ss = session.add_subparsers(dest="action", required=True)
     new = ss.add_parser("new")
@@ -420,6 +426,13 @@ def main(argv=None):
         start = args.project.expanduser().resolve()
         if args.command == "repo":
             import sofie_git_snapshot as snapshot
+            if args.repo_action=="disclosure":
+                import sofie_artifacts as artifacts
+                import sofie_disclosure as disclosure
+                captured = artifacts.load(args.store.expanduser(),args.artifact)
+                report = disclosure.review(captured,args.model,args.operation or uuid.uuid4().hex,args.exclude)
+                emit(report)
+                return 0 if report["status"]=="SCREEN_CLEAR" else 2
             captured = snapshot.capture(start,args.commit)
             if args.repo_action=="inspect":
                 emit({"status":"INSPECTED","manifest_sha256":captured.digest(),"manifest":captured.manifest(),
