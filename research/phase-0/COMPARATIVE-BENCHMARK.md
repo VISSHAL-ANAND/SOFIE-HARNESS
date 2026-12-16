@@ -207,3 +207,18 @@ git pull origin main
 "$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/pylint_source_gate.py
 ```
 Requires network access to fetch the exact public Git base commit, not SOFIE credentials. Source exact GitHub readback verified. Next gate canonical source reconstruction and isolated native CLI worker on Pylint; also common provider transport and extra-tool restrictions before live execution. No performance claim or Phase 0 exit on this audit alone.
+
+## EC-06b.6a operator acceptance — AUDIT_COMPLETE
+
+Revision e2e9cb1, 2026-12-16. Four offline tests PASS; host/storage check PASS, Docker and state free 98478473216 bytes. Run pylint-source-gate-64e6a80c0f0e4603899fb37372587138, candidate and Pylint evaluator evidence bound. Canonical commit 3c5eca2ded3dd2b59ebaf23eb289453b5d2930f0, tree bd33b01d14be515d58ff55cb4877e04682a81a94; official image sha256:3389f0d1319ca611d04a209fc30990c131e0bae9acfeb2163938c75ad23479fe, HEAD 64e918f89c57906880665890f779c2d82a694ef4, tree 3a55ae29baa8adf26e0f8211d621806f435f1580. Both trees 3323 entries, 8 exact and 3315 mode-only 100644->100755, zero content/type/add/remove differences, same paths/blob IDs. Decision MODE_ONLY_REVIEW_REQUIRED. Source SHA-256 8114544b2453f1ffed9dc8a083a8c1cb01bebc3d08031e56c4fa1af4366cddaa. Zero model requests. This is tracked-tree metadata, not raw disk or proof that file modes cannot affect behavior. Operator-reported evidence; no live approval.
+
+## EC-06b.6b — canonical Pylint worker and native mock CLI
+
+Implemented pylint_worker_preflight.py at 2d1382f1b7d1fdc94734564901b7158c424ad3a9. Narrow review decision: allow reconstruction and credential-free testing for this exact Pylint task/image/tree pair only, preserving canonical permissions; no live mode exception granted. Bind the prior candidate, evaluator controls and exact source audit evidence. Fetch only canonical base commit in temporary credential-free checkout, export tracked files without history, reject unsupported symlink/submodule entries for existing collector. Build from retained Pylint official image and copy only pinned Bun, OpenCode dependency tree and trusted collector/checks from immutable previously accepted SymPy worker. No package install, Docker build network disabled, no evaluator input, reference patch or real key copied. Restore original tracked source modes, require exact reconstructed Git tree and raw tracked-file audit of all 3323 entries. Fresh nonroot worker with network none, no host mounts, capability drop, memory/CPU/PID bounds and no-new-privileges. Check Pylint import originates from /testbed. Reuse hash-bound accepted CLI fixture with only fixed shell command adapted from SymPy test invocation to Pylint import smoke; native shell/read/marker sequence and independent collector remain. Require same marker patch hash, cleanup and zero inference. Three offline test methods authored, runtime pending. This is a Pylint import and CLI smoke test, not a Pylint repository test-suite pass or live coding solution. Copying runtime across task images may reveal native library compatibility issues; original official base layers and installed environment are not fully audited for leakage. Agent isolation/security and live provider transport remain gated.
+
+Run:
+```bash
+git pull origin main
+"$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/pylint_worker_preflight.py
+```
+Fetches public base commit and builds one local worker image from existing images; no reinstall or model API key. Requires 20 GiB measured free before build and 10 GiB after, conservative local thresholds only. Preserve original images and private receipts. Exact source readback verified; no assistant-run runtime test.
