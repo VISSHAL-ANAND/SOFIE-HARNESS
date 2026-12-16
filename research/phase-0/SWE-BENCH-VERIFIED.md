@@ -120,3 +120,18 @@ git pull origin main
 ```
 
 Review the detailed output before any live run. If content differs, investigate evaluator source provenance; if only ordinary file mode changes, document the difference and review executable behavior before a narrowly scoped gate change. Preserve the passed generation proof and all failed attempts. No independent assistant execution of revised audit.
+
+## Detailed source audit — mode-only discrepancy confirmed
+
+Operator-reported revision f0d1a1a, 2026-12-16: audit tests 2/2 PASS. Receipt repository-source-detail.json binds to preflight repo-preflight-d8eb7a891c374f309b7b653386bbc6af and the same immutable agent and official images. All 1828 paths and Git blob IDs match. 70 entries identical; 1758 regular file modes changed from 100644 to 100755; zero content differences, type differences, additions or removals. Audit script SHA-256 e48a81a4d51b127415bca35e25a38cf61c28580ec0facf9e2ac63149e319b012. Zero model requests. The reason the official image was built with different modes remains unverified; no evidence of changed tracked file contents.
+
+Research decision: accept this exact executable-bit-only discrepancy for the single public exploratory SymPy pilot. Keep canonical modes in the inference image and official modes in the unchanged official evaluator. Do not generalize equivalence to executable behavior, untracked files, dependencies, or other instances. This remains a restricted SDK pilot, not the formal unmodified baseline.
+
+New entry point repository_live.py (commit cfaaf2a4b90a6dd1ff906be7c43039a10bab8924) retains the original strict gate and tested worker unchanged. It binds the mode exception to the existing passed preflight, exact task and dataset, immutable official image, canonical and official tree IDs, source hashes, detailed audit receipt, user identity, and exact 1828/70/1758 counts. It repeats the metadata comparison and checks tracked worktree differences against HEAD in fresh read-only containers before credentials. New combined suite: 11 tests (7 previously passed worker tests, 2 previously passed audit tests, 2 new gate tests not executed by assistant). No image rebuild. All original worker resource, request and tool bounds remain in force. Gate receipt embedded in the generated worker receipt. Live access remains subject to operator authorization.
+
+```bash
+git pull origin main
+"$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/repository_live.py --model sofie-code-0
+```
+
+First run CODE only; review receipt and actual prediction before official grading, then repeat with THINK under the same policy. A GENERATED result is not RESOLVED; only the independent official evaluator can resolve the task. No API keys in chat or Git. New gate and runtime have not yet been executed, and exact deployment identity/context limits remain unqualified. No assistant-run benchmark or performance result. Source readback verified.
