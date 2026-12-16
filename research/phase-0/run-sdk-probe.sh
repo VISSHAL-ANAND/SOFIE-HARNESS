@@ -3,7 +3,7 @@
 set -euo pipefail
 pin=d98c6c183c72d0f9aa66108721b2a27c04936df2
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-for cmd in git bun python3 unshare ip timeout; do
+for cmd in git bun python3 unshare ip timeout curl; do
   command -v "$cmd" >/dev/null || { echo "BLOCKED: missing $cmd" >&2; exit 2; }
 done
 [[ $(bun --version) == 1.4.4 ]] || { echo "BLOCKED: upstream requires Bun 1.4.4" >&2; exit 2; }
@@ -72,7 +72,22 @@ install_identity="$pin:bun-$(bun --version)"
 if [[ -f "$install_marker" && -d "$checkout/node_modules" && $(cat "$install_marker") == "$install_identity" ]]; then
   echo "Reusing previously installed research dependencies"
 else
-  (cd "$checkout" && env -i PATH="$PATH" HOME="$work/home" CI=1 bun install --frozen-lockfile)
+  # Keep only the package cache across attempts, not credentials or user config.
+  cache_dir="$(git -C "$checkout" rev-parse --absolute-git-dir)/sofie-bun-cache"
+  mkdir -p -- "$cache_dir"
+  # Use the same clean environment as installation; fail early on registry outages.
+  if ! env -i PATH="$PATH" HOME="$work/home" curl -q --fail --silent --show-error --connect-timeout 10 --max-time 20 --output /dev/null https://registry.npmjs.org/; then
+    echo "BLOCKED: npm registry DNS/HTTPS preflight failed; check connection before retrying" >&2
+    exit 2
+  fi
+  echo "Installing missing dependencies (25-minute limit; existing checkout/cache retained)"
+  if (cd "$checkout" && env -i PATH="$PATH" HOME="$work/home" CI=1 BUN_INSTALL_CACHE_DIR="$cache_dir" timeout --kill-after=15s 25m bun install --frozen-lockfile); then
+    :
+  else
+    rc=$?
+    echo "BLOCKED: dependency installation failed or timed out (exit $rc); retry with the same checkout" >&2
+    exit "$rc"
+  fi
   printf '%s\n' "$install_identity" > "$install_marker"
 fi
 probe=$(mktemp --suffix=.ts "$checkout/packages/sdk/test/sofie-probe-XXXXXX")
