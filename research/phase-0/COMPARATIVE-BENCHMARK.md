@@ -83,3 +83,35 @@ git pull origin main
 "$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/benchmark_plan.py
 ```
 Use --exclude INSTANCE_ID for any additional issues previously inspected before initial candidate creation. If cache missing, rerun with --allow-download for the pinned public dataset only. Use --self-test for offline tests alone. Exact GitHub source readback verified; actual catalog availability/diversity and script tests not executed by assistant.
+
+## EC-06b.1 operator acceptance — PASS
+
+Revision 79828d7, 2026-12-16. Seven offline tests PASS (0.006 s). Offline dataset cache selected at the expected pinned revision 78f471bf655a3137b2e8a75af1501690ec009ec3. Candidate CREATED, CANDIDATE_NOT_APPROVED, live_execution_authorized false. Candidate body SHA-256 8630487dbbb28e4ba271210fb8fdcca17c7bb51dd386c80338b08d09d9e77d1f, projected metadata catalog SHA-256 d6e667e8892ce1b173739be5a6419f768ef65455a7404baf98cf09a332d087e5. 96 scheduled runs, 1152 maximum planned requests, zero actual upstream attempts. Nine unique repositories total; four tuning and eight holdout repositories, with three overlapping repositories but no overlapping issues.
+
+| Split | Instance | Base commit |
+|---|---|---|
+| tuning | pylint-dev__pylint-7080 | 3c5eca2ded3dd2b59ebaf23eb289453b5d2930f0 |
+| tuning | scikit-learn__scikit-learn-13135 | a061ada48efccf0845acae17009553e01764452b |
+| tuning | django__django-10880 | 838e432e3e5519c5383d12018e6c78f8ec7833c1 |
+| tuning | pytest-dev__pytest-10356 | 3c1534944cbd34e8a41bc9e76818018fadefc9a1 |
+| holdout | django__django-15916 | 88e67a54b7ed0210c11523a337b498aadb2f5187 |
+| holdout | sympy__sympy-20428 | c0e85160406f9bf2bcaa2992138587668a1cd0bc |
+| holdout | sphinx-doc__sphinx-9461 | 939c7bb7ff7c53a4d27df067cea637540f0e1dad |
+| holdout | astropy__astropy-14365 | 7269fa3e33e8d02485a647da91a5a2a60a06af61 |
+| holdout | matplotlib__matplotlib-24870 | 6091437be9776139d3672cde28a19cbe6c09dcd5 |
+| holdout | pydata__xarray-2905 | 7c4e2ac83f7b4306296ff9b7b51aaf016e5ad614 |
+| holdout | scikit-learn__scikit-learn-25973 | 10dbc142bd17ccf7bd38eec2ac04b52ce0d1009e |
+| holdout | pytest-dev__pytest-7982 | a7e38c5c61928033a2dc1915cbee8caa8544a4d0 |
+
+Operator-reported terminal output only; full private candidate not inspected by assistant. Exact model/arm/source/image bindings, prior exposure review and approval remain outstanding. Holdout problem statements, patches and test labels not inspected for this recording.
+
+## EC-06b.2 — second-repository evaluator qualification
+
+Implemented multi_repo_preflight.py (1bbb958445c413cdec0066ddbb49a63ebc19cffc), four offline tests authored. Restricts scope to first tuning issue Pylint #7080; validates frozen candidate body/hash, recomputes exact metadata and schedule from pinned cache, then reads only this full evaluator row and separates a four-field agent projection. Official v5.0.1 make_test_spec and run_evaluation entry point checked against pinned source. No agent launched; no model quota. Requires local Unix Docker endpoint and measurable free storage (local conservative minimum 20 GiB before image acquisition, 10 GiB afterwards; not an official full-suite requirement). Pull exactly one official linux/amd64 image if absent only with explicit --allow-image-pull. Record image ID and repository digests and compare identity before/after each control. Require gold patch RESOLVED and independently generated non-solution marker-only patch UNRESOLVED, strict report schema, no ambiguous/infra/error/empty failures or unstopped containers. Stop on failed positive control; private per-attempt evidence retained. No source changes to baseline, no all-image download, no auto deletion or sudo. New evaluator runs use official containers on the disposable research host, not a strengthened agent sandbox. Successful controls qualify this evaluator instance only; general multi-repo agent pipeline and stock baseline remain unqualified. Source exact readback verified; no assistant-run runtime tests.
+
+Run on authorized disposable host:
+```bash
+git pull origin main
+"$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/multi_repo_preflight.py --allow-image-pull
+```
+Downloads the Pylint evaluator image if absent; no API key. If blocked, retain receipt and diagnose rather than change task or score. No live execution authorization.
