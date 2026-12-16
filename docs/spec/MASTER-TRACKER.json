@@ -303,7 +303,7 @@
       "depends_on": [
         "M01.4"
       ],
-      "state": "READY",
+      "state": "IN_PROGRESS",
       "requirements_owned": [
         "NFR-01"
       ],
@@ -312,7 +312,8 @@
       ],
       "evidence": [],
       "blockers": [],
-      "external_gate": null
+      "external_gate": null,
+      "execution_base": "2dd23f25c59a5b771caa616632e620cd545a422d"
     },
     {
       "id": "M02.2",
