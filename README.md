@@ -24,6 +24,10 @@ The CLI and shared harness are the core product; a bespoke IDE or mobile UI is n
 - Execution boundaries and secret protection must be enforced outside model prompts.
 - Store versioned research, decisions, specifications, code, and sanitized reproducibility evidence here. Never commit API keys, private datasets, raw sensitive logs, or college credentials.
 
+## Development control — start here
+
+The [Master Execution Plan](docs/spec/MASTER-EXECUTION-PLAN.md) and [Master Tracker](docs/spec/MASTER-TRACKER.json) reconcile the original 70 requirements, 49 delivery tasks and all accepted implementation evidence. They establish one fixed delivery sequence with scope-specific acceptance, explicit blockers and change control. The proposed plan awaits operator approval. The next work item is M01.1 (commit-to-artifact identity hardening). Historical usage and phase notes below are retained as development history; consult the tracker for current status. No formal production release gate is yet marked PASS.
+
 ## Current phase
 
 Phase 1 — Core CLI and local planning preview (started 2026-12-16). Exploratory Phase 0 research is preserved; formal architecture, security and comparative benchmarking gates remain open. The first product slice is not production-ready.
