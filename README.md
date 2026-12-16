@@ -1,65 +1,51 @@
 # SOFIE Harness
 
-**Mission:** Build a standardized engineering framework that extracts the maximum reliable software engineering capability from SOFIE models, with Kiro-level functionality and measurable performance improvements over the original OpenCode harness.
+**Mission:** A college-standardized, CLI-first software engineering framework that extracts the maximum reliable capability from institution-hosted SOFIE models, provides Kiro-level functionality, and demonstrates measurable improvement over stock OpenCode.
 
-An institution-hosted, CLI-first software engineering framework for college-wide adoption. OpenCode is the intended reusable foundation; the extension boundary (plugins, SDK, or minimal fork) remains an evidence-based Phase 0 decision. Kiro is a functional reference, not a source-code dependency.
+## Start here
 
-## Mandatory product capabilities
+- [Master execution plan](docs/spec/MASTER-EXECUTION-PLAN.md) — fixed delivery sequence, scope, acceptance gates and resource policy.
+- [Master tracker](docs/spec/MASTER-TRACKER.json) — authoritative work-item status, evidence, dependencies, blockers and next action.
+- [Requirements and architecture](docs/spec/README.md) — 70 mandatory requirements and their original acceptance contracts.
+- [Repository engineering ledger](docs/phase-1/REPOSITORY-ENGINEERING-STATUS.md) — current repository foundation evidence.
+- [Bounded execution acceptance](https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/blob/verified-execution-v1/docs/phase-1/VERIFIED-EXECUTION-STATUS.md) — frozen W1–W6 evidence.
 
-1. Specs: intent → requirements → requirements analysis → design → tasks.
-2. Correctness: executable properties, generated inputs, reproducible counterexamples, requirement-to-test traceability, and independent acceptance evidence.
-3. Agents: configurable roles and tools, steering, reusable skills, and SOFIE-only model selection.
-4. Cloud sessions: institution-hosted isolated execution, persistence, reconnect and resume across supported clients.
-5. Automation: hooks, installable capability packages (powers), and MCP.
-6. Control: enforced permissions, sensitive-path exclusions, checkpoints, diff review, and rewind.
-7. Institutional governance: identity, centrally managed policies, quotas, auditability, and usage monitoring.
+The development baseline is a local preview, not a production release. The master tracker, not historical phase instructions, determines the next work item. M01 repository hardening is next; native general-purpose repository execution remains pending.
 
-The CLI and shared harness are the core product; a bespoke IDE or mobile UI is not a first-stage priority. Cross-client session compatibility remains required.
+## Product scope
+
+Specs and requirements analysis; independent correctness and property testing; custom agents, steering and skills; cloud sessions across supported clients; hooks, powers and MCP; permissions, exclusions and checkpoints; institutional identity, policies, quotas and audit. OpenCode is the pinned reusable runtime; the SOFIE-specific contribution is the verified engineering and adaptive intelligence layer.
+
+## Developer quick start
+
+Linux, Python 3.12+, Git. From the repository root:
+
+```bash
+python3 sofie_acceptance.py --offline
+python3 sofie.py --help
+```
+
+For project commands, use the CLI help and an explicitly selected project directory. The offline acceptance command does not use model credentials or inference. Docker and live acceptance require matching runtime readiness and separate authorization. See the [Phase 1 historical evidence and usage ledger](docs/phase-1/README.md) for version-specific reproduction instructions; do not treat old instructions as the current development workflow.
+
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| `sofie*.py` | Local CLI, engine, repository boundaries, verifier, durable workflow and acceptance |
+| `runtime/` | Pinned OpenCode adapter, guarded relay and isolated verification worker |
+| `tests/` | Active product regression tests |
+| `docs/spec/` | Authoritative plan/tracker and normative specifications |
+| `docs/phase-0/`, `docs/phase-1/` | Historical acceptance evidence and research decisions |
+| `research/phase-0/` | Reproducible research experiments and shared modules still imported by the product |
+| `.github/workflows/` | Automated acceptance |
 
 ## Non-negotiable constraints
 
-- Runtime inference is exclusively from approved SOFIE endpoints; fail closed without external model fallback.
-- Reuse OpenCode infrastructure where viable and retain upstream license notices.
-- No fabricated results, no task completion without evidence, no claim of benchmark improvement before measurement.
-- Execution boundaries and secret protection must be enforced outside model prompts.
-- Store versioned research, decisions, specifications, code, and sanitized reproducibility evidence here. Never commit API keys, private datasets, raw sensitive logs, or college credentials.
+- Runtime inference uses only approved SOFIE endpoints; no external model fallback.
+- Reuse qualified OpenCode infrastructure and preserve upstream licensing.
+- Model claims cannot authorize actions or mark work verified.
+- Preserve independent tests, current and historical evidence, and accepted revisions.
+- Never commit credentials, raw sensitive logs, private project state or generated environments.
+- No production-readiness or comparative improvement claim without independent acceptance.
 
-## Development control — start here
-
-The [Master Execution Plan](docs/spec/MASTER-EXECUTION-PLAN.md) and [Master Tracker](docs/spec/MASTER-TRACKER.json) reconcile the original 70 requirements, 49 delivery tasks and all accepted implementation evidence. They establish one fixed delivery sequence with scope-specific acceptance, explicit blockers and change control. The proposed plan awaits operator approval. The next work item is M01.1 (commit-to-artifact identity hardening). Historical usage and phase notes below are retained as development history; consult the tracker for current status. No formal production release gate is yet marked PASS.
-
-## Current phase
-
-Phase 1 — Core CLI and local planning preview (started 2026-12-16). Exploratory Phase 0 research is preserved; formal architecture, security and comparative benchmarking gates remain open. The first product slice is not production-ready.
-
-Quick start (Linux, Python 3.12+, no third-party dependencies):
-
-```bash
-python3 -m unittest discover -s tests -p 'test_sofie_cli.py' -v
-python3 sofie.py init
-python3 sofie.py session new "Design a small Python CLI with tests"
-python3 sofie.py session list
-```
-
-See [Phase 1 implementation and usage](docs/phase-1/README.md). Current commands manage private local sessions and optionally request a proposed engineering plan from SOFIE. An initial isolated OpenCode candidate builder is implemented (operator runtime verification pending); it generates explicitly scoped Python files for review, without modifying the host project or running generated code. No API key is required for offline commands. See Phase 1 usage for the mock qualification gate.
-
-See the [master project plan and specification (draft)](docs/spec/README.md), [Phase 0 research plan](docs/phase-0/README.md) and [initial OpenCode audit](docs/phase-0/opencode-audit.md). The draft has 70 requirements, 70 acceptance cases and 49 delivery tasks; approval remains gated on research.
-
-## References
-
-- [OpenCode](https://github.com/anomalyco/opencode)
-- [Kiro documentation](https://kiro.dev/docs/)
-
-## Real engineering preview
-
-`python3 sofie.py engineer SESSION_ID --profile rest-api` uses the session's approved SOFIE model, native OpenCode candidate generation, isolated HTTP verification and at most one repair. Requires a matching accepted mock receipt and explicit quota/contract approval. No host project changes or external model fallback. See [Phase 1](docs/phase-1/README.md) for scope, limitations and usage. Live operator acceptance is pending.
-
-## Existing-source editing preview
-
-`python3 sofie.py --project /path/to/project edit "Describe the required change" --file src/app.py`
-
-Explicitly approve selected existing source bytes before SOFIE inference. Produces a reviewable diff and hash-bound evidence; does not apply edits or execute generated code. See [Phase 1](docs/phase-1/README.md) for supported files, limits and remaining verification work.
-
-## SOFIE 0.2.0-dev — specification workflow
-
-The application service now shares admission and native runtime policy across editing and specification tasks. Generate a structured proposal with an approved SOFIE alias, validate traceability, approve an exact revision, and execute a dependency-free approved task for review. Use `sofie.py spec --help` for commands. Conservative duplicate-read context projection is opt-in via `--compact-context` on edit/spec run; default is verbatim. See [Phase 1 delivery ledger](docs/phase-1/README.md) for evidence, limits and the consolidated acceptance command. Review-ready is not verified; generic independent tests and dependency scheduling remain open.
+See [OpenCode](https://github.com/anomalyco/opencode) and [Kiro documentation](https://kiro.dev/docs/) for product references.
