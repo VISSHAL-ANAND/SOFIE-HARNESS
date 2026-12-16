@@ -1,4 +1,4 @@
-"""Phase 1 candidate builder. No host project contents or generated code execution."""
+"""Phase 1 candidate builder: explicit source snapshots, no generated code execution."""
 import base64
 import hashlib
 import io
@@ -32,10 +32,27 @@ MAX_FILE = 8192
 MARKER = "# SOFIE_NATIVE_PRODUCT_FIXTURE\n"
 
 
+SOURCE_SUFFIXES = {".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java",
+                   ".c", ".h", ".cpp", ".hpp", ".md", ".html", ".css"}
+BLOCKED_PARTS = {"node_modules", "vendor", "dist", "build", "secrets", "credentials",
+                 "keys", "venv", "__pycache__", "target"}
+
+
 def approved_files(files):
-    if (not 1 <= len(files) <= 5 or len(set(files)) != len(files)
-            or any(not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,47}\.py", f) for f in files)):
-        raise ValueError("Select one to five distinct simple Python filenames.")
+    if not 1 <= len(files) <= 12 or len(set(files)) != len(files):
+        raise ValueError("Select one to twelve distinct relative source files.")
+    for name in files:
+        if not isinstance(name, str) or len(name) > 180:
+            raise ValueError("Invalid source path.")
+        parts = name.split("/")
+        if (len(parts) > 8 or any(not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}", p)
+                                  or p.lower() in BLOCKED_PARTS for p in parts)
+                or Path(name).suffix.lower() not in SOURCE_SUFFIXES
+                or re.search(r"(?:^|[_.-])(secret|credential|password|token|api[_-]?key|private[_-]?key)s?(?:[_.-]|$)",
+                             parts[-1], re.I)):
+            raise ValueError("Source path is outside the supported scope: " + name)
+    if any(a != b and b.startswith(a + "/") for a in files for b in files):
+        raise ValueError("Conflicting source paths.")
     return list(files)
 
 
@@ -115,7 +132,9 @@ root = pathlib.Path('/tmp/sofie-product')
 root.mkdir(mode=0o700)
 data = json.loads(pathlib.Path('/relay/input.json').read_text())
 for name in data['files']:
-    (root / name).write_text('')
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(data.get('initial', {}).get(name, ''), encoding='utf-8')
 os.chdir('/opt/opencode/packages/sdk')
 result = subprocess.run(['/usr/local/bin/bun','run',
     '/opt/opencode/packages/sdk/test/sofie-product.ts','/relay/api.sock',sys.argv[1],
@@ -126,11 +145,32 @@ if result.returncode != 0:
 # is executed. Use directory-relative no-follow opens and bounded reads.
 fd = os.open(str(root), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
 try:
-    if sorted(os.listdir(fd)) != sorted(data['files']):
+    expected = set(data['files'])
+    expected_dirs = {str(parent) for name in expected for parent in pathlib.PurePosixPath(name).parents
+                     if str(parent) != '.'}
+    observed, observed_dirs = set(), set()
+    for folder, dirs, names in os.walk(root, followlinks=False):
+        for d in dirs:
+            path = pathlib.Path(folder) / d
+            if path.is_symlink():
+                raise ValueError('unexpected symlink directory')
+            observed_dirs.add(str(path.relative_to(root)))
+        for name in names:
+            observed.add(str((pathlib.Path(folder) / name).relative_to(root)))
+    if observed != expected or observed_dirs != expected_dirs:
         raise ValueError('unexpected candidate workspace entries')
     entries = []
     for name in data['files']:
-        item = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+        parent_fd = os.dup(fd)
+        try:
+            parts = name.split('/')
+            for part in parts[:-1]:
+                next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd)
+                os.close(parent_fd)
+                parent_fd = next_fd
+            item = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent_fd)
+        finally:
+            os.close(parent_fd)
         with os.fdopen(item, 'rb') as stream:
             meta = os.fstat(stream.fileno())
             if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1 or not 0 <= meta.st_size <= 8192:
@@ -225,9 +265,14 @@ def mock_qualified(root, session_id, files):
     return False
 
 
-def build(root, session, files, key=None):
+def build(root, session, files, key=None, *, initial=None):
     files = approved_files(files)
     mock = key is None
+    if initial is not None:
+        if mock or set(initial) != set(files) or any(not isinstance(v, str) or '\x00' in v or len(v.encode()) > MAX_FILE for v in initial.values()):
+            raise ValueError("Invalid approved initial snapshot.")
+        if sum(len(v.encode()) for v in initial.values()) > 65536:
+            raise ValueError("Initial snapshot exceeds total byte bound.")
     if not mock and not mock_qualified(root, session["id"], files):
         raise ValueError("Successful matching native mock build required before live build.")
     if os.geteuid() == 0:
@@ -250,6 +295,8 @@ def build(root, session, files, key=None):
     receipt = {"build_id": rid, "session_id": session["id"], "mode": "MOCK" if mock else "LIVE",
                "status": "FAILED_OR_UNKNOWN", "correctness": "UNKNOWN", "image": IMAGE,
                "model": session["model"], "files": files, "actual_upstream_attempts": 0,
+               "initial_hashes": ({name: hashlib.sha256(initial[name].encode()).hexdigest() for name in files}
+                                  if initial is not None else None),
                "max_requests": CAP, "max_output_tokens_per_request": OUTPUT_CAP,
                "source_hashes": source_identity(),
                "adapter_sha256": hashlib.sha256(adapter.read_bytes()).hexdigest()}
@@ -259,7 +306,7 @@ def build(root, session, files, key=None):
             relay_path = Path(tmp)
             (relay_path / "input.json").write_text(json.dumps({
                 "prompt": "Write and read the harmless fixture marker." if mock else session["task"],
-                "files": files}))
+                "files": files, "initial": initial or {}}))
             sock = relay_path / "api.sock"
             controller = controlled.ProductController(CAP)
             with controlled.Relay(str(sock), session["model"], "mock-only" if mock else key,
@@ -338,12 +385,13 @@ def build(root, session, files, key=None):
         if mock and (receipt["requests"] != 4 or candidates[files[0]] != MARKER.encode()
                      or any(candidates[f] for f in files[1:])):
             raise ValueError("native mock artifact mismatch")
-        if not mock and any(not data.strip() for data in candidates.values()):
+        if not mock and initial is None and any(not data.strip() for data in candidates.values()):
             raise ValueError("one or more approved output files are empty")
         out = directory / "candidate"
         out.mkdir(mode=0o700)
         receipt["artifacts"] = {}
         for f, data in candidates.items():
+            (out / f).parent.mkdir(parents=True, exist_ok=True)
             (out / f).write_bytes(data)
             receipt["artifacts"][f] = hashlib.sha256(data).hexdigest()
         receipt["status"] = "MOCK_PASS" if mock else "CANDIDATE_READY"
