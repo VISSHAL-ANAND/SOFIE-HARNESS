@@ -1,6 +1,6 @@
 # SOFIE Execution Control Engine — experiment EC-01
 
-Status: IMPLEMENTED, NOT YET EXECUTED. Research prototype only.
+Status: PASS for EC-01 deterministic acceptance (operator-reported 2026-12-16). Research prototype only.
 Historical baseline is frozen at the two operator-reported resolved runs documented in SWE-BENCH-VERIFIED.md. Do not modify or replace their measurements.
 
 ## Motivation and scope
@@ -54,3 +54,34 @@ For offline tests only, use the same command with --self-test.
 - Telemetry records approved tool names requested, not proven tool executions. Error reason remains bounded validator label; per-tool native error attribution and safe recovery remain separate future work.
 - No context optimization or model routing in EC-01; avoid confounding experimental changes.
 - No formal baseline, no performance claim, no new live tasks yet. After EC-01 passes, design a matched control/intervention experiment on a predeclared set with separate tuning and holdout, including failed/ambiguous runs. Complete capability mapping, related work, model inventory and architecture decision.
+
+## EC-01 operator acceptance — PASS
+
+Revision 55beeb7, 2026-12-16. Nine offline tests PASS (0.506 s). Host PASS, canonical tracked worktree 1828/1828 with zero mismatches. Same immutable agent image sha256:2053673860dcda55e23245c21772a6479e8d1342b3f9e7ab85b2ceb50f11c785.
+
+| Metric | Normal | Budget stop |
+|---|---:|---:|
+| Run ID | control-mock-65eaef967b584f149df8b28e0ae7ad86 | control-mock-d23cc06806c34e1bb659de3554a8cbd9 |
+| Accepted local fixture calls | 3 | 2 |
+| Denied continuations | 0 | 1 |
+| Settled / in flight | 3 / 0 | 2 / 0 |
+| SDK exit | 0 | 143 |
+| Worker elapsed ms | 4690.63 | 4623.43 |
+| Collection elapsed ms | 2153.66 | 2278.10 |
+| Total elapsed ms | 7358.04 | 7423.43 |
+| Execution status | COMPLETED | BUDGET_STOPPED |
+| Official correctness | UNKNOWN | UNKNOWN |
+| Marker patch verified / container removed | yes / yes | yes / yes |
+
+Both patch SHA-256 values 3a4c12ecd23ac6f0cbdedf2f75118767a9271338df05afcad711cba875905273, equal to historical preflight marker. Summary PASS, same_marker_patch true, zero real upstream attempts. Source SHA-256: execution_control_probe.py a10f0ca8c34841a8bdd968c9dbeb9eed8758812d74795db29999c0755d41b06e; execution_control.py 6f7a629bfbab7bd69878df6a21fc2af25f099dd7ceb0dcf4888ea59773f19870. Fixture usage absent (correctly null complete totals); offline socket rejection test demonstrates reported usage retention. EC-01-A through I pass in the stated deterministic scope. Stop was external SIGTERM, not cooperative cancellation. No runtime improvement claim: budgets differ, only one fixture run each and no matched live intervention. No new SOFIE capability or SWE-bench score.
+
+## EC-02 next experiment
+
+Added tool_recovery_probe.py at b143e7b65c08cca3c6634753241db8984de909f0. Five offline test methods, including eight invalid-policy subcases checked against the unchanged original validator, bounded diagnostic labels without raw argument values, valid calls, and feedback identity/marker checks. The diagnostic function is explanatory and not an authority to allow calls; the native relay still enforces the frozen validator. A four-request deterministic native fixture first attempts a deliberately missing file under /testbed, requires the actual missing-file error and matching tool-call identity, then executes the existing harmless test/marker command, reads the marker, and completes. Acceptance: four accepted local responses, exactly three native tool calls with one intentional failure, no denied continuation, correct failure feedback and marker feedback, same original marker patch hash, SDK exit 0, cleanup and zero real requests. No automatic repair of rejected provider tool arguments or live model recovery demonstrated. New tests not executed by assistant; exact GitHub readback only. Existing EC-01 and baseline files unchanged.
+
+Run:
+```bash
+git pull origin main
+"$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/tool_recovery_probe.py
+```
+No rebuild or API key. The fixed feedback identity/string contract may expose an SDK serialization discrepancy; any mismatch must be investigated rather than loosening the policy. Context optimization remains a separate intervention.
