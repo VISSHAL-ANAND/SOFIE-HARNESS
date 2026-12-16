@@ -15,7 +15,7 @@ import urllib.request
 import uuid
 
 VERSION = "0.2.0-dev"
-SCHEMA = 1
+SCHEMA = 2
 PIN = "d98c6c183c72d0f9aa66108721b2a27c04936df2"
 ENDPOINT = "https://llm.karunya.edu/v1/chat/completions"
 MODELS = ("sofie-code-0", "sofie-think-0")
@@ -74,8 +74,13 @@ def database(root):
     db = sqlite3.connect(path, timeout=5)
     db.row_factory = sqlite3.Row
     try:
-        if db.execute("PRAGMA user_version").fetchone()[0] != SCHEMA:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version == 1:
+            from sofie_workflow import migrate
+            migrate(db)
+        elif version != SCHEMA:
             raise SofieError("Unsupported local state schema.")
+        db.execute("PRAGMA foreign_keys=ON")
         with db:
             yield db
     finally:
@@ -87,6 +92,8 @@ def init(root):
     if state.exists() or state.is_symlink():
         if project_root(root) != root:
             raise SofieError("Invalid local project state.")
+        with database(root):
+            pass
         return {"project": str(root), "status": "ALREADY_INITIALIZED"}
     if not root.is_dir():
         raise SofieError("Project directory does not exist.")
@@ -111,6 +118,8 @@ def init(root):
                 PRAGMA user_version=1;
             """)
             db.execute("INSERT INTO project VALUES (?,?)", (uuid.uuid4().hex, now()))
+        from sofie_workflow import migrate
+        migrate(db)
         # Local Git excludes only; never overwrite the user's .gitignore.
         (state / ".gitignore").write_text("*\n", encoding="utf-8")
     finally:
