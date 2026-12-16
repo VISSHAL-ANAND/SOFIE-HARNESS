@@ -33,9 +33,13 @@ Tasks form an acyclic dependency graph. Use compact descriptions and stable IDs.
 All content is a proposal for human review, never execution or verification evidence."""
 
 
+class SpecError(ValueError):
+    """Fixed structural or approval diagnostic safe for the local CLI."""
+
+
 def require(condition, message):
     if not condition:
-        raise ValueError(message)
+        raise SpecError(message)
 
 
 def fields(row, keys):
@@ -153,8 +157,11 @@ def strict_json(raw):
             result[key] = value
         return result
     def invalid(_):
-        raise ValueError("Nonfinite JSON number.")
-    return json.loads(raw, object_pairs_hook=unique, parse_constant=invalid)
+        raise SpecError("Nonfinite JSON number.")
+    try:
+        return json.loads(raw, object_pairs_hook=unique, parse_constant=invalid)
+    except json.JSONDecodeError as exc:
+        raise SpecError("Invalid specification JSON at line " + str(exc.lineno) + ", column " + str(exc.colno) + ".") from None
 
 
 def proposal(task, model, scope, key, provider):
@@ -242,6 +249,7 @@ def load(root, sid):
     require(record.get("revision")==state["revision"] and digest(record)==state["sha256"],
             "Specification revision integrity mismatch.")
     analysis=validate(record["document"],record["scope"])
+    require(isinstance(state.get("attempts"), list), "Invalid specification attempt history.")
     approvals=state.get("approvals")
     require(isinstance(approvals,list) and len(approvals)<=len(STAGES)
             and all(isinstance(a,dict) and a.get("stage")==STAGES[i]
