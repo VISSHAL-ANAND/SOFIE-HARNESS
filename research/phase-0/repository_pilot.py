@@ -170,8 +170,8 @@ class Fixture:
             name = ("shell", "read")[step]
             if name not in names:
                 raise ValueError("preflight tool missing")
-            args = {"command": "printf 'SOFIE_NATIVE_SHELL_OK\\n' > .sofie-native-preflight.txt",
-                    "timeout": 10000} if step == 0 else {"path": MARKER}
+            args = {"command": "python bin/test sympy/core/tests/test_basic.py && printf 'SOFIE_NATIVE_SHELL_OK\\n' > .sofie-native-preflight.txt",
+                    "timeout": 120000} if step == 0 else {"path": MARKER}
             call = {"id": "call_repo_" + str(step), "type": "function",
                     "function": {"name": name, "arguments": json.dumps(args)}}
             if body["stream"]:
@@ -294,6 +294,10 @@ def assert_container(name, relay_dir):
         raise RuntimeError("Docker policy mismatch")
     if hc.get("PidMode") not in ("", "private") or hc.get("IpcMode") != "private":
         raise RuntimeError("Docker namespace mismatch")
+    if (hc.get("Memory") != 5 * 1024**3 or hc.get("PidsLimit") != 256
+            or hc.get("NanoCpus") != 2_000_000_000 or hc.get("Devices")
+            or not any(str(opt).startswith("no-new-privileges") for opt in hc.get("SecurityOpt") or [])):
+        raise RuntimeError("Docker resource or security policy mismatch")
     mounts = info["Mounts"]
     if len(mounts) != 1 or mounts[0]["Destination"] != "/relay" or mounts[0]["RW"] or \
             Path(mounts[0]["Source"]).resolve() != relay_dir.resolve():
@@ -324,9 +328,14 @@ def collect(name, image_id, run_dir):
                 proc.wait()
         archive.seek(0)
         # Fresh image, no relay, no host mounts, no model-controlled git history.
-        result = subprocess.run(["docker", "run", "--rm", "-i", *flags(), image_id,
-                                 *container_command("collect")],
-                                stdin=archive, stdout=subprocess.PIPE, check=True, timeout=180)
+        collector = "sofie-collector-" + uuid.uuid4().hex
+        try:
+            result = subprocess.run(["docker", "run", "--rm", "--name", collector, "-i", *flags(), image_id,
+                                     *container_command("collect")],
+                                    stdin=archive, stdout=subprocess.PIPE, check=True, timeout=180)
+        finally:
+            subprocess.run(["docker", "rm", "-f", collector], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, check=False, timeout=30)
     if len(result.stdout) > 1_000_000:
         raise RuntimeError("patch too large")
     return result.stdout.decode("utf-8", errors="strict")
@@ -466,6 +475,37 @@ class Tests(unittest.TestCase):
                 validate_response(raw, True)
         self.assertEqual(fixture.calls, 3)
 
+    def test_archive_projection(self):
+        from repository_container import extract_candidate
+        data = io.BytesIO()
+        with tarfile.open(fileobj=data, mode="w") as tar:
+            for name, contents in (("testbed/sympy.py", b"source"), ("testbed/.git/config", b"do not copy")):
+                item = tarfile.TarInfo(name)
+                item.size = len(contents)
+                tar.addfile(item, io.BytesIO(contents))
+        data.seek(0)
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp)
+            extract_candidate(data, dest)
+            self.assertEqual((dest / "sympy.py").read_bytes(), b"source")
+            self.assertFalse((dest / ".git").exists())
+
+    def test_archive_escape_and_symlink(self):
+        from repository_container import extract_candidate
+        for name, kind in (("testbed/../escape", tarfile.REGTYPE),
+                           ("testbed/symlink", tarfile.SYMTYPE),
+                           ("testbed/hardlink", tarfile.LNKTYPE)):
+            data = io.BytesIO()
+            with tarfile.open(fileobj=data, mode="w") as tar:
+                item = tarfile.TarInfo(name)
+                item.type = kind
+                item.linkname = "/etc/passwd"
+                tar.addfile(item)
+            data.seek(0)
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(RuntimeError):
+                    extract_candidate(data, Path(tmp))
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -489,6 +529,7 @@ def main():
         raise RuntimeError("state directory must be private")
     manifest, task = load_task(state)
     if args.command == "preflight":
+        (state / "repository-preflight.json").unlink(missing_ok=True)
         image = build_image(manifest, args.checkout.expanduser().resolve())
         return run_worker(state, manifest, task, image, args.model, True, "local-fixture")
     proof = json.loads((state / "repository-preflight.json").read_text())
