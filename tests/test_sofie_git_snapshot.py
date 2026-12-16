@@ -139,6 +139,7 @@ class GitSnapshotTests(unittest.TestCase):
         commit=self.baseline()
         oid=self.git("rev-parse","HEAD:src/app.py").decode().strip()
         loose=self.root/".git/objects"/oid[:2]/oid[2:]
+        loose.chmod(0o600)
         loose.write_bytes(zlib.compress(b"blob 4\0oops"))
         with self.assertRaises(snap.SnapshotError):
             snap.capture(self.root,commit)
@@ -153,6 +154,34 @@ class GitSnapshotTests(unittest.TestCase):
                     (b"100644 x\0"+b"a"*20)*2):
             with self.assertRaises(snap.SnapshotError):
                 list(snap.tree_records(raw,"sha1"))
+
+    def test_mode_or_inventory_change_cannot_reuse_tree_identity(self):
+        s=snap.capture(self.root,self.baseline())
+        e=s.entries[0]
+        tampered=replace(s,entries=(replace(e,mode="100755" if e.mode=="100644" else "100644"),)+s.entries[1:])
+        for candidate in (tampered,replace(s,entries=s.entries[1:])):
+            with self.assertRaises(snap.SnapshotError):
+                snap.validate_snapshot(candidate)
+
+    def test_repository_scale_exceeds_old_snapshot_limit(self):
+        for i in range(30):
+            self.source("src/pkg/f"+str(i)+".py",b"# "+b"x"*4096+b"\n")
+        s=snap.capture(self.root,self.commit())
+        self.assertEqual(len(s.entries),30)
+        self.assertGreater(s.manifest()["bytes"],65536)
+
+    def test_sha256_repository(self):
+        # Git on the supported Linux environment supports SHA-256 object format.
+        self.root=Path(self.tmp.name)/"sha256"
+        self.root.mkdir()
+        self.git("init","-q","--object-format=sha256")
+        self.git("config","user.name","Fixture")
+        self.git("config","user.email","fixture@example.invalid")
+        self.source("app.py",b"x=1\n")
+        s=snap.capture(self.root,self.commit())
+        self.assertEqual(s.algorithm,"sha256")
+        self.assertEqual(len(s.tree),64)
+        snap.validate_snapshot(s)
 
     def test_export_parent_must_be_private_not_symlink(self):
         s=snap.capture(self.root,self.baseline())
