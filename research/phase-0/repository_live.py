@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 import uuid
 import warnings
@@ -34,19 +35,90 @@ def require_reviewed_modes(result):
         raise RuntimeError("source difference is outside the reviewed mode-only exception")
 
 
-def check_tracked_worktree(image_id):
-    # Read-only inspection in a fresh local image; no agent, host mounts or network.
-    # This checks tracked Git state, not ignored files or every dependency.
+# Run inside the immutable image under the appropriate UID. Do not use
+# git diff's index/stat-cache shortcuts, clean filters or filesystem writes.
+WORKTREE_CHECK = r"""
+import hashlib
+import json
+import os
+import stat
+import subprocess
+import sys
+
+root = os.fsencode(sys.argv[1])
+raw = subprocess.check_output([
+    "git", "-c", "safe.directory=" + sys.argv[1], "-c", "core.fsmonitor=false",
+    "-C", sys.argv[1], "ls-tree", "-r", "-z", "--full-tree", "HEAD"])
+errors = []
+count = 0
+for entry in raw.split(b"\0"):
+    if not entry:
+        continue
+    meta, path = entry.split(b"\t", 1)
+    mode, kind, oid = meta.split(b" ")
+    count += 1
+    try:
+        if path.startswith(b"/") or b".." in path.split(b"/"):
+            raise ValueError("invalid_path")
+        target = os.path.join(root, path)
+        info = os.lstat(target)
+        if kind != b"blob":
+            raise ValueError("unsupported_object_type")
+        if mode == b"120000" and stat.S_ISLNK(info.st_mode):
+            data = os.readlink(target)
+            digest = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest().encode()
+        elif mode in (b"100644", b"100755") and stat.S_ISREG(info.st_mode):
+            actual_mode = b"100755" if info.st_mode & stat.S_IXUSR else b"100644"
+            if actual_mode != mode:
+                raise ValueError("executable_mode_mismatch")
+            h = hashlib.sha1(b"blob " + str(info.st_size).encode() + b"\0")
+            with open(target, "rb") as stream:
+                while True:
+                    chunk = stream.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    h.update(chunk)
+            digest = h.hexdigest().encode()
+        else:
+            raise ValueError("file_type_mismatch")
+        if digest != oid:
+            raise ValueError("blob_hash_mismatch")
+    except (OSError, ValueError) as exc:
+        errors.append({"path": os.fsdecode(path),
+                       "reason": str(exc) if isinstance(exc, ValueError) else type(exc).__name__})
+print(json.dumps({"tracked_entries": count, "mismatch_count": len(errors),
+                  "mismatch_sample": errors[:20]}))
+sys.exit(0 if count and not errors else 1)
+"""
+
+
+def check_tracked_worktree(image_id, uid, gid):
+    # Use the agent's UID for the canonical image: root without DAC_OVERRIDE
+    # cannot necessarily read the operator-owned private checkout. Inspect
+    # actual raw bytes and mode against each image's own committed tree.
     name = "sofie-live-tree-check-" + uuid.uuid4().hex
+    launcher = r"""
+set -eu
+export GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+for p in /opt/sofie-test-env/bin/python /opt/miniconda3/envs/testbed/bin/python /opt/conda/envs/testbed/bin/python /opt/miniconda/envs/testbed/bin/python /root/miniconda3/envs/testbed/bin/python /usr/bin/python3; do
+    if test -x "$p"; then exec "$p" -c "$1" /testbed; fi
+done
+exit 2
+"""
     cmd = ["docker", "run", "--rm", "--name", name, "--network", "none",
            "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-           "--user", "0:0", "--memory", "512m", "--pids-limit", "64",
-           "--entrypoint", "/bin/bash", image_id, "-ec",
-           "export GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null; "
-           "git -c safe.directory=/testbed -c core.fsmonitor=false -C /testbed "
-           "diff --quiet --no-ext-diff --no-textconv --ignore-submodules=none HEAD --"]
+           "--user", str(uid) + ":" + str(gid), "--memory", "512m", "--pids-limit", "64",
+           "--entrypoint", "/bin/bash", image_id, "-ec", launcher, "audit", WORKTREE_CHECK]
     try:
-        subprocess.run(cmd, check=True, timeout=60)
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+        if result.returncode not in (0, 1):
+            raise RuntimeError("tracked worktree inspection failed (exit %s)" % result.returncode)
+        report = json.loads(result.stdout)
+        print(json.dumps({"kind": "tracked_worktree_audit", "image_id": image_id,
+                          "uid": uid, **report}), flush=True)
+        if result.returncode or report["tracked_entries"] != REVIEW["canonical_files"] or report["mismatch_count"]:
+            raise RuntimeError("tracked worktree mismatch; inspect metadata above")
+        return report
     finally:
         subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, check=False, timeout=30)
@@ -81,6 +153,32 @@ def validate_binding(proof, detail, manifest, task):
 
 
 class Tests(unittest.TestCase):
+    def test_raw_worktree_check(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q", directory], check=True)
+            file = root / "fixture.py"
+            file.write_bytes(b"original\n")
+            file.chmod(0o644)
+            subprocess.run(["git", "-C", directory, "add", "fixture.py"], check=True)
+            subprocess.run(["git", "-C", directory, "-c", "user.name=Fixture",
+                            "-c", "user.email=fixture@invalid", "-c", "commit.gpgsign=false",
+                            "-c", "core.hooksPath=/dev/null", "commit", "-qm", "fixture"], check=True)
+            def inspect():
+                result = subprocess.run([sys.executable, "-c", WORKTREE_CHECK, directory],
+                                        capture_output=True, text=True, check=False)
+                return result.returncode, json.loads(result.stdout)
+            self.assertEqual(inspect()[0], 0)
+            file.chmod(0o755)
+            code, report = inspect()
+            self.assertEqual(code, 1)
+            self.assertEqual(report["mismatch_sample"][0]["reason"], "executable_mode_mismatch")
+            file.chmod(0o644)
+            file.write_bytes(b"modified\n")
+            code, report = inspect()
+            self.assertEqual(code, 1)
+            self.assertEqual(report["mismatch_sample"][0]["reason"], "blob_hash_mismatch")
+
     def test_exact_review(self):
         require_reviewed_modes(REVIEW)
 
@@ -123,8 +221,8 @@ def main():
             or official_head != detail["official_head"]):
         raise RuntimeError("tree identity changed")
     require_reviewed_modes(audit.classify(canonical_entries, official_entries))
-    check_tracked_worktree(image["image_id"])
-    check_tracked_worktree(OFFICIAL_IMAGE)
+    canonical_worktree = check_tracked_worktree(image["image_id"], image["uid"], image["gid"])
+    official_worktree = check_tracked_worktree(OFFICIAL_IMAGE, 0, 0)
     review_receipt = {
         "kind": "reviewed_live_gate", "status": "PASS",
         "scope": "single public exploratory issue; ordinary executable-bit differences only",
@@ -134,7 +232,8 @@ def main():
         "agent_image_id": image["image_id"], "official_image_id": OFFICIAL_IMAGE,
         "audit_receipt_sha256": verified.sha(state / "repository-source-detail.json"),
         "gate_source_sha256": verified.sha(Path(__file__)),
-        "tracked_worktree_diff_checks": "PASS", **REVIEW}
+        "tracked_worktree_diff_checks": "PASS",
+        "tracked_worktree_checks": {"canonical": canonical_worktree, "official": official_worktree}, **REVIEW}
     print(json.dumps(review_receipt, indent=2))
     print("Real issue:", task["instance_id"], "|", args.model,
           "| at most", pilot.MAX_REQUESTS, "requests;",
