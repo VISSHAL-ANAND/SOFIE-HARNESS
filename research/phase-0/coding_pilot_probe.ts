@@ -27,6 +27,26 @@ try {
     } },
     experimental: { full_codemode: false, codemode_agents: false, machine_relays: false },
   }))
+  // Permission rules filter actions, not necessarily individual tool names.
+  // Keep native tool implementations and schemas; narrow only this pilot's
+  // advertised request catalog before serialization. Relay still rejects
+  // any unexpected tool or path independently.
+  const allowed = new Set(["read", "edit", "write"])
+  const guard: NonNullable<OpenCode.CreateOptions["plugins"]>[number] = {
+    id: "sofie-pilot-catalog-guard",
+    async setup(ctx) {
+      const registration = await ctx.session.hook("context", request => {
+        const before = Object.keys(request.tools)
+        for (const name of before) {
+          if (!allowed.has(name)) delete request.tools[name]
+        }
+        const after = Object.keys(request.tools)
+        console.log(JSON.stringify({ kind: "coding_catalog", originalCount: before.length,
+          retained: after.filter(name => allowed.has(name)), removedCount: before.length - after.length }))
+      })
+      return () => registration.dispose()
+    },
+  }
   sdk = await OpenCode.create({
     config: { directory: config, project: false, claude: false, file },
     instructions: { claude: false },
@@ -34,6 +54,7 @@ try {
     fs: { filewatcher: false, fff: false },
     database: { path: join(root, "session.sqlite") },
     events: { persist: true },
+    plugins: [guard],
     fetch: async (input, init) => {
       const req = new Request(input, init)
       if (req.url !== baseURL + "/chat/completions" || req.method !== "POST") {
@@ -68,7 +89,10 @@ try {
       assert(["read", "edit", "write"].includes(event.data.name), "unexpected tool")
       toolCalls++
     }
-    if (event.type === "session.tool.failed") toolFailures++
+    if (event.type === "session.tool.failed") {
+      toolFailures++
+      console.log(JSON.stringify({ kind: "coding_tool_failure", errorType: event.data.error.type }))
+    }
     if (event.type === "session.execution.failed" || event.type === "session.execution.interrupted") throw Error("execution failed")
     if (event.type === "session.execution.succeeded") { finished = true; break }
   }
