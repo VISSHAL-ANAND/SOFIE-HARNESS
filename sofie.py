@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-VERSION = "0.1.2-dev"
+VERSION = "0.1.3-dev"
 SCHEMA = 1
 PIN = "d98c6c183c72d0f9aa66108721b2a27c04936df2"
 ENDPOINT = "https://llm.karunya.edu/v1/chat/completions"
@@ -318,11 +318,17 @@ def main(argv=None):
             import sofie_runtime as runtime
             row = get_session(root, args.id)
             if not runtime.mock_qualified(root, args.id, engineering.FILES):
-                raise SofieError("Successful matching native mock build required.")
+                print("SOFIE: automatically checking changed native runtime (zero API requests)", file=sys.stderr)
+                with session_lock(root, args.id):
+                    mock = runtime.build(root, row, engineering.FILES)
+                if mock["status"] != "MOCK_PASS":
+                    emit(mock)
+                    raise SofieError("Native runtime readiness blocked; no API requests made.")
+                print("SOFIE: native runtime ready", file=sys.stderr)
             if not sys.stdin.isatty():
                 raise SofieError("An interactive terminal is required.")
             print(engineering.CONTRACT, file=sys.stderr)
-            print("Model: " + row["model"] + "; max " + str(runtime.CAP * (1 + args.max_repairs)) + " upstream requests. Generated Python will run in disposable network-isolated containers. No host project changes; no host source mounted.", file=sys.stderr)
+            print("Model: " + row["model"] + "; max " + str(runtime.CAP * (1 + args.max_repairs)) + " upstream requests, " + str(runtime.OUTPUT_CAP) + " requested output tokens per call. Generated Python will run in disposable network-isolated containers. No host project changes; no host source mounted.", file=sys.stderr)
             if input("Confirm authorized SOFIE quota, acceptance contract and isolated execution [type YES]: ") != "YES":
                 raise SofieError("Engineering workflow cancelled.")
             import warnings
@@ -348,7 +354,7 @@ def main(argv=None):
                     raise SofieError("Run a successful matching --mock build before live execution.")
                 if not sys.stdin.isatty():
                     raise SofieError("An interactive terminal is required for authorized live builds.")
-                print("SOFIE only; up to 8 requests, 1024 output tokens/request. Task text only; no host source uploaded.", file=sys.stderr)
+                print("SOFIE only; up to 8 requests, " + str(runtime.OUTPUT_CAP) + " requested output tokens/request. Task text only; no host source uploaded.", file=sys.stderr)
                 if input("Confirm authorized access and quota [type YES]: ") != "YES":
                     raise SofieError("Live build cancelled.")
                 import warnings
