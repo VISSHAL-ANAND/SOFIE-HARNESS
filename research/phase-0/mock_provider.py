@@ -90,6 +90,13 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeError):
             self.send_json(400, {"error": {"message": "invalid mock request"}})
             return
+        # Synthetic fixture only: record request shape, never messages, arguments or headers.
+        if getattr(self.server, "trace_requests", False):
+            print(json.dumps({"mock_request": True, "stream": body.get("stream") is True,
+                              "roles": [m.get("role") for m in body["messages"]],
+                              "echo_advertised": any(isinstance(t.get("function"), dict) and
+                                  t["function"].get("name") == "probe_echo" for t in body.get("tools", [])),
+                              "finish": result["choices"][0]["finish_reason"]}), flush=True)
         if body.get("stream") is True:
             data = "".join("data: " + json.dumps(f) + "\n\n" for f in stream_frames(result))
             self.send_bytes(200, "text/event-stream", (data + "data: [DONE]\n\n").encode())
@@ -161,5 +168,6 @@ if __name__ == "__main__":
         unittest.main(argv=[__file__], verbosity=2)
     else:
         with ThreadingHTTPServer(("127.0.0.1", opts.port), Handler) as server:
+            server.trace_requests = True
             print(f"Mock fixture: http://127.0.0.1:{server.server_port}/v1", flush=True)
             server.serve_forever()
