@@ -1,0 +1,167 @@
+"""Product SOFIE relay with bounded admission, stage diagnostics and stop control.
+
+Reuse the frozen Phase 0 protocol guard and execution controller; never modify
+their source or relax tool/path validation. No raw response, argument or key logs.
+"""
+import json
+import socketserver
+import ssl
+import threading
+from urllib.error import HTTPError
+from urllib.request import Request, build_opener, HTTPSHandler, ProxyHandler
+
+import coding_pilot as protocol
+import execution_control as ec
+import live_sdk_relay as baseline
+from qualify_sofie import BASE, NoRedirect
+
+OUTPUT_CAP = 4096
+TRANSPORT_TIMEOUT = 90
+MAX_CONSECUTIVE_FAILURES = 2
+
+
+def prepare(raw, model):
+    body = protocol.prepare(raw, model)
+    original = json.loads(raw)
+    requested = original.get("max_tokens", original.get("max_completion_tokens", OUTPUT_CAP))
+    body["max_tokens"] = min(requested, OUTPUT_CAP) if type(requested) is int and requested > 0 else OUTPUT_CAP
+    return body
+
+
+def inspect_response(raw, stream, model, validator):
+    """Return sanitized metadata and fixed rejection label (or None).
+
+    Frame JSON and assembled tool-argument JSON are separate stages. Never
+    repair a malformed tool call or execute an incomplete response.
+    """
+    metadata = ec.response_metadata(raw, stream, model)
+    if not raw or len(raw) > baseline.MAX_RESPONSE:
+        return metadata, "RESPONSE_SIZE"
+    try:
+        if stream:
+            items = []
+            done = False
+            for line in raw.splitlines():
+                if not line.startswith(b"data:"):
+                    continue
+                value = line[5:].strip()
+                if value == b"[DONE]":
+                    done = True
+                    break
+                if value:
+                    items.append(json.loads(value))
+            if not done:
+                return metadata, "SSE_MISSING_DONE"
+        else:
+            items = [json.loads(raw)]
+    except (ValueError, UnicodeError):
+        return metadata, "SSE_FRAME_JSON" if stream else "RESPONSE_JSON"
+    if not items or any(not isinstance(item, dict) for item in items):
+        return metadata, "RESPONSE_SHAPE"
+    if not metadata["identity_matches"]:
+        return metadata, "MODEL_IDENTITY"
+    try:
+        validator(raw, stream)
+    except json.JSONDecodeError:
+        return metadata, "TOOL_ARGUMENT_JSON"
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError):
+        return metadata, "TOOL_PROTOCOL_OR_POLICY"
+    if "length" in metadata["finish_reasons"]:
+        return metadata, "OUTPUT_LIMIT"
+    if "content_filter" in metadata["finish_reasons"]:
+        return metadata, "CONTENT_FILTER"
+    return metadata, None
+
+
+class ProductController(ec.Controller):
+    """Phase 0 EC-01 reservation/settlement plus product failure circuit."""
+    def __init__(self, max_requests):
+        super().__init__(max_requests)
+        self.consecutive_failures = 0
+
+    def settle(self, index, outcome, metadata=None, reason=None, http_status=None):
+        self.finish(index, outcome, metadata, reason, http_status)
+        with self.lock:
+            self.consecutive_failures = 0 if outcome == "accepted" else self.consecutive_failures + 1
+            if self.consecutive_failures >= MAX_CONSECUTIVE_FAILURES and not self.stop_requested.is_set():
+                self.stop_reason = "REPEATED_UPSTREAM_FAILURE"
+                self.stop_requested.set()
+
+
+class Handler(baseline.Handler):
+    def local_reject(self, status, label):
+        self.answer(status, json.dumps({"error":{"message":label}}).encode())
+
+    def do_GET(self):
+        self.local_reject(403, "ROUTE_BLOCKED")
+
+    def do_POST(self):
+        if self.path != baseline.PATH or self.headers.get("Transfer-Encoding"):
+            return self.local_reject(403, "ROUTE_BLOCKED")
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= baseline.MAX_INPUT:
+                raise ValueError("size")
+            raw = self.rfile.read(size)
+            if len(raw) != size:
+                raise ValueError("size")
+            body = prepare(raw, self.server.model)
+        except (ValueError, TypeError, OSError, KeyError, AttributeError, IndexError):
+            with self.server.controller.lock:
+                self.server.invalid_requests += 1
+            return self.local_reject(400, "REQUEST_INVALID")
+        controller = self.server.controller
+        index = controller.reserve()
+        if index is None:
+            return self.local_reject(429, "REQUEST_BUDGET_OR_CIRCUIT_STOP")
+        metadata = None
+        outcome, reason, status = "transport_error", "UPSTREAM_TRANSPORT", None
+        try:
+            request = Request(BASE + "/chat/completions", json.dumps(body).encode(),
+                              {"Authorization":"Bearer "+self.server.key,
+                               "Content-Type":"application/json","Accept-Encoding":"identity"})
+            with self.server.opener.open(request, timeout=TRANSPORT_TIMEOUT) as response:
+                status = getattr(response, "status", 200)
+                mime = response.headers.get_content_type()
+                payload = response.read(baseline.MAX_RESPONSE + 1)
+            outcome = "response_rejected"
+            metadata, reason = inspect_response(payload, body["stream"], self.server.model, self.server.validator)
+            if status != 200:
+                reason = "UPSTREAM_HTTP"
+            elif mime != ("text/event-stream" if body["stream"] else "application/json"):
+                reason = "CONTENT_TYPE"
+            if reason is None:
+                outcome = "accepted"
+        except HTTPError as exc:
+            status = exc.code
+            exc.close()
+            reason = "UPSTREAM_HTTP"
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError):
+            reason = "UPSTREAM_TRANSPORT" if outcome == "transport_error" else "RESPONSE_PROTOCOL"
+        finally:
+            controller.settle(index, outcome, metadata, reason, status)
+        # Publish fixed metadata only, including usage for valid framing even
+        # when assembled tool arguments were rejected.
+        with controller.lock:
+            receipt = dict(controller.receipts[index])
+        receipt["max_tokens"] = body["max_tokens"]
+        print(json.dumps({"relay":"mock" if self.server.mock else "upstream",**receipt}),flush=True)
+        if outcome == "accepted":
+            return self.answer(200,payload,mime)
+        self.local_reject(502,reason)
+
+
+class Relay(socketserver.ThreadingUnixStreamServer):
+    daemon_threads = True
+    block_on_close = False
+
+    def __init__(self,path,model,key,controller,validator,mock_opener=None):
+        if model not in protocol.MODELS:
+            raise ValueError("unapproved model")
+        self.model,self.key = model,key
+        self.controller,self.validator = controller,validator
+        self.invalid_requests = 0
+        self.mock = mock_opener is not None
+        self.opener = mock_opener if self.mock else build_opener(
+            ProxyHandler({}),NoRedirect(),HTTPSHandler(context=ssl.create_default_context()))
+        super().__init__(path,Handler)
