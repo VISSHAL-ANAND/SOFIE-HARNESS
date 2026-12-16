@@ -7,12 +7,16 @@ import { OpenCode } from "../src"
 
 const [socket, modelID, workspace, manifestPath] = process.argv.slice(2)
 assert(socket && workspace && manifestPath && ["sofie-code-0", "sofie-think-0"].includes(modelID))
-const fixture = JSON.parse(await readFile(manifestPath, "utf8")) as { prompt: string; files: string[] }
+const fixture = JSON.parse(await readFile(manifestPath, "utf8")) as { prompt: string; files: string[]; write_files: string[] }
 assert(workspace === "/tmp/sofie-product")
 assert(fixture.files.length > 0 && fixture.files.length <= 12 && new Set(fixture.files).size === fixture.files.length)
 assert(fixture.files.every(f => f.length <= 180 && f.split("/").length <= 8 &&
   f.split("/").every(p => /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(p)) &&
   /\.(py|js|jsx|ts|tsx|go|rs|java|c|h|cpp|hpp|md|html|css)$/i.test(f)))
+assert(Array.isArray(fixture.write_files) && fixture.write_files.length > 0 &&
+  new Set(fixture.write_files).size === fixture.write_files.length &&
+  fixture.write_files.every(f => fixture.files.includes(f)))
+const writable = new Set(fixture.write_files)
 const model = { providerID: "sofie-live", id: modelID }
 const baseURL = "http://127.0.0.1:8765/v1"
 const root = await mkdtemp(join(tmpdir(), "sofie-coding-pilot-"))
@@ -81,12 +85,13 @@ try {
   const permissions: Array<{ action: string; resource: string; effect: "allow" | "deny" }> =
     [{ action: "*", resource: "*", effect: "deny" }]
   for (const name of fixture.files) {
-    for (const action of ["read", "edit"]) permissions.push({ action, resource: name, effect: "allow" })
+    permissions.push({ action: "read", resource: name, effect: "allow" })
+    if (writable.has(name)) permissions.push({ action: "edit", resource: name, effect: "allow" })
   }
   const session = await sdk.sessions.create({ location: { directory: workspace }, model,
     title: "SOFIE product build", agent: "build", permissions })
   await sdk.sessions.prompt({ sessionID: session.id, text: fixture.prompt +
-    "\nUse native read, edit or write tools only on these explicitly approved files (inspect existing content before changing it, preserve unrelated behavior): " + fixture.files.join(", ") + ". Use relative file names. Write or edit one file per tool call; keep code compact and avoid verbose prose before tool calls. No shell, network or additional files. Do not run the code. The output is an unverified candidate for review. Finish when done." })
+    "\nApproved read paths: " + fixture.files.join(", ") + ". Approved write/edit paths: " + fixture.write_files.join(", ") + ". Preserve every read-only file and unrelated behavior. Inspect relevant existing content before changes. Use relative file names. Write or edit one file per tool call; keep code compact and avoid verbose prose before tool calls. No shell, network or additional files. Do not run the code. The output is an unverified candidate for review. Finish when done." })
   let finished = false
   for await (const event of sdk.experimental.session.log({ sessionID: session.id, follow: true })) {
     if (event.type === "session.tool.input.started") {
