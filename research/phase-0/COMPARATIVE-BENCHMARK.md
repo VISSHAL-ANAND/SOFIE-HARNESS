@@ -222,3 +222,7 @@ git pull origin main
 "$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/pylint_worker_preflight.py
 ```
 Fetches public base commit and builds one local worker image from existing images; no reinstall or model API key. Requires 20 GiB measured free before build and 10 GiB after, conservative local thresholds only. Preserve original images and private receipts. Exact source readback verified; no assistant-run runtime test.
+
+### EC-06b.6b operator result — deferred
+
+Revision 953859e, 2026-12-16. Three offline tests PASS, host/storage checks PASS (98396762112 bytes measured free), canonical Git fetch completed. Run pylint-worker-preflight-2d16b828c53045b3ac3e801cc80844b4 blocked at unsupported canonical entries for this collector before image build or agent launch. Exact unsupported entry type not yet established; no collector relaxation. Source SHA-256 217b14871c76f81993437a45ec210635fe9eafc9c2e5e8d476cbdf4ed1020ad9, fixture SHA-256 f83011476924b2d9ee8f6bfc74f1918f0bd5e2118e3756a729ca9fa28be2e536. Zero inference, cleanup true. Operator directed product development instead of further benchmark infrastructure work. Defer Pylint collector and remaining benchmark qualification to Phase 6; retain frozen 96-run candidate, prior evidence, all unresolved gates, and no live authorization. See docs/phase-1/README.md. No claim of formal baseline completion.
