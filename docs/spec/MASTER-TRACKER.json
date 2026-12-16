@@ -7,7 +7,7 @@
   "status_authority": "This file; update with evidence at end of every work session",
   "current_branch": "repository-engineering-v1",
   "base_code": "a46857531cb5c0b0de1d1f626afdba66a8bee204",
-  "next_ready": "M01.2",
+  "next_ready": "M01.3",
   "current_gate": "M01",
   "status_legend": {
     "READY": "eligible after plan approval",
@@ -185,10 +185,24 @@
       "depends_on": [
         "M01.1"
       ],
-      "state": "IN_PROGRESS",
+      "state": "ACCEPTED_SCOPE",
       "requirements_owned": [],
       "legacy_tasks_owned": [],
-      "evidence": [],
+      "evidence": [
+        {
+          "revision": "6687e66fe48401f4397c612399dafeed0ad5e702",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49768292238",
+          "job": 153320233584,
+          "verdict": "PASS",
+          "tests": 127,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "review": "Private local Linux filesystem; content-addressed manifest digest pointer, directory flock, bounded no-follow reads, file and directory fsync, verified staging before atomic rename, parent fsync, verified reuse, fail closed on corruption. Abandoned stages removed only under store lock. Fault injection tests for interrupted writes and post-rename fsync failure; concurrent cooperating writers tested. No actual power-loss or malicious same-UID isolation claim. Retain accepted artifacts until explicit future ledger-aware retention/GC; no deletion of published artifacts in this scope.",
+          "model_inference": false,
+          "codex_used": false
+        }
+      ],
       "blockers": [],
       "external_gate": null,
       "execution_base": "f7608a1"
@@ -199,14 +213,15 @@
       "depends_on": [
         "M01.2"
       ],
-      "state": "PENDING",
+      "state": "IN_PROGRESS",
       "requirements_owned": [
         "SEC-04"
       ],
       "legacy_tasks_owned": [],
       "evidence": [],
       "blockers": [],
-      "external_gate": null
+      "external_gate": null,
+      "execution_base": "6687e66"
     },
     {
       "id": "M01.4",
@@ -2085,7 +2100,7 @@
       "finding": "Crash-safe private artifacts and durable pointer interface",
       "classification": "A_INTEGRATION_PREREQUISITE",
       "owner": "M01.2",
-      "status": "OPEN"
+      "status": "RESOLVED_SCOPE"
     },
     {
       "id": "REV-03",
@@ -2140,6 +2155,10 @@
     {
       "date": "2026-12-16",
       "reason": "Operator authorized sequential M01 sprint: M01.2, then M01.3, then M01.4 only on accepted predecessor. No live inference."
+    },
+    {
+      "date": "2026-12-16",
+      "reason": "M01.2 CI accepted, 127/127; advance only to M01.3 under sequential sprint authorization."
     }
   ]
 }
