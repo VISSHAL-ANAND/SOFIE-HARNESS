@@ -108,6 +108,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.answer(400, b'{"error":"fixture rejected"}')
 
 
+def version_matches(stdout):
+    # The pinned unbundled CLI renders "opencode vlocal". A release
+    # build may render its semantic version instead. Neither replaces
+    # the immutable image and source revision checks.
+    return stdout.strip() in ("opencode vlocal", "opencode v2.5.1", "local", "2.5.1")
+
+
 def parse_cli(stdout):
     events = []
     for line in stdout.splitlines():
@@ -202,7 +209,8 @@ def in_container():
                        "elapsed_ms": round((time.monotonic() - started) * 1000, 2)}
                 if label == "version":
                     # Pinned unbundled source deliberately reports "local".
-                    ok = any(line.strip() in ("local", "2.5.1") for line in stdout.splitlines())
+                    ok = version_matches(stdout)
+                    row["reported_version"] = stdout.strip() if ok else None
                 elif label == "run_help":
                     ok = all(flag in stdout for flag in ("--model", "--format", "--standalone"))
                 elif label == "model_catalog":
@@ -239,6 +247,12 @@ def in_container():
 
 
 class Tests(unittest.TestCase):
+    def test_version_output(self):
+        for value in ("opencode vlocal\n", "opencode v2.5.1", "local", "2.5.1"):
+            self.assertTrue(version_matches(value))
+        for value in ("", "opencode v2.5.2", "error: opencode vlocal", "opencode vlocal\nerror"):
+            self.assertFalse(version_matches(value))
+
     def test_preload_rejects_untrusted_path(self):
         for path in ("", "/tmp/preload.ts", "/opt/opencode/with space.ts", None):
             with self.assertRaises(ValueError):
