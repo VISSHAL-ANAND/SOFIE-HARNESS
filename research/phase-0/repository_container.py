@@ -52,7 +52,9 @@ def run_agent(model):
     print(json.dumps({"kind": "repository_container", "status": "PASS",
                       "uid": os.geteuid(), "network": "loopback_only",
                       "base_commit": Path("/opt/sofie-base-commit").read_text().strip(),
-                      "base_tree": Path("/opt/sofie-base-tree").read_text().strip()}), flush=True)
+                      "base_tree": Path("/opt/sofie-base-tree").read_text().strip(),
+                      "official_image_head": Path("/opt/sofie-image-head").read_text().strip(),
+                      "official_image_tree": Path("/opt/sofie-image-tree").read_text().strip()}), flush=True)
     cmd = ["/usr/local/bin/bun", "run", "/opt/opencode/packages/sdk/test/sofie-repository.ts",
            "/relay/api.sock", model, str(ROOT), "/relay/input.json"]
     os.chdir("/opt/opencode/packages/sdk")
