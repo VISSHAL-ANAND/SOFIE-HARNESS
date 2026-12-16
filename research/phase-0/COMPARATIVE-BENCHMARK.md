@@ -115,3 +115,27 @@ git pull origin main
 "$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/multi_repo_preflight.py --allow-image-pull
 ```
 Downloads the Pylint evaluator image if absent; no API key. If blocked, retain receipt and diagnose rather than change task or score. No live execution authorization.
+
+## EC-06b.2 operator acceptance — PASS
+
+Revision 0b85556, 2026-12-16. Four offline tests PASS. Candidate/metadata revalidation and Pylint #7080 projection PASS. Run multi-repo-preflight-76e7afebc8c44609a838d939c6039287. Official image pulled linux/amd64, ID and matching repository digest sha256:3389f0d1319ca611d04a209fc30990c131e0bae9acfeb2163938c75ad23479fe, reported size 4044724631 bytes. Docker and state on same measured storage: 100599500800 bytes free before pull, 98798260224 after pull, 98764697600 after controls. No storage cleanup performed. Single-task conservative minimum passed; full benchmark capacity remains unqualified.
+
+| Control | Verdict | Evaluator progress s | Controller elapsed ms |
+|---|---|---:|---:|
+| Gold | RESOLVED | 29.14 | 30373.65 |
+| Non-solution marker | UNRESOLVED | 29.16 | 30195.99 |
+
+Both evaluator exits 0, one submitted/completed each, zero infrastructure/ambiguous/empty/error/incomplete failures or unstopped containers, one retained image each. Image identity unchanged before/after both controls. Gold report SHA-256 cf2d008ae9f965cc866329d8f5035973558644b8904a1b3ad87b226d442d2474; negative report 9ce07c453e69cac43679037b0289f00ad06d0aefcb89a7114def839d39a21c53; negative prediction a6796e2b9f1b7f1f1e00e2a99d7c83cfebe748817d28367bba204250ce70edef. Dataset SHA-256 31e946c5df47442227c1e3c97b4ba82e1d5582a6142791192db920288d195cdc; agent projection SHA-256 7ed93b68711f54c6d6faad883302cefa90a7219c006f1bb983c1410b43edee6b. Source multi_repo_preflight.py SHA-256 82f0b428209078655225be341f18b713f7427bbcd5ae77bbdb233016aeca9f35. Receipt PASS, zero model requests, live execution not authorized. Pylint evaluator qualified, not Pylint agent source/environment isolation or SOFIE issue resolution. Operator-reported terminal evidence, private raw files not independently inspected by assistant.
+
+## EC-06b.3 — stock CLI entrypoint smoke gate
+
+Implemented stock_cli_probe.py at 143b1e9abc27dcfe1e6f0ff8e90381a51d9f8869. Static inspection of pinned upstream packages/cli package.json, src/index.ts, version.ts, commands/commands.ts, handlers/run.ts, services/server-connection.ts, services/standalone.ts, server-process.ts, util/process.ts, handlers/models.ts, run/run.ts and run/noninteractive.ts confirms native CLI source entrypoint, local source version fallback, private standalone server, explicit model selection, JSON text/step/tool/error events, and CLI cancellation path. Source package bunfig uses OpenTUI Solid preload; direct source invocation in /testbed may require further upstream build/runtime qualification. No assumption that source entrypoint is a released binary.
+
+Four offline methods cover SSE and nonstream fixture responses, alias/feedback rejection, and JSON event parsing. On the previously proven immutable SymPy worker image, create fresh nonroot network-none container with no host mounts or real keys, same resource bounds, source entrypoint unmodified. Run version, run help, standalone model catalog, and one standalone native text-only prompt; local in-container loopback provider emits only predetermined text, maximum four mock requests, no tool calls. Require CLI output text event matching marker, step-finish event, zero error/tool events, clean repository, allowed alias/prompt feedback, all checks pass and cleanup. Record advertised catalog names, not raw messages or tool arguments; store diagnostic stdout/stderr privately. No reference data or live model requests. Version "local" is expected from unbundled pinned source and not proof of release binary packaging. This is startup/text transport smoke only; no stock coding tool path or stock-vs-intervention comparison yet. Baseline arm still unqualified. Do not run live benchmark on this result alone. Native tool fixture, matching policy and transport, exact revision/deployment and multi-repo agent construction remain next gates.
+
+Run:
+```bash
+git pull origin main
+"$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/stock_cli_probe.py
+```
+No image rebuild or API key. Four authored offline tests and four CLI smoke checks pending runtime. On failure inspect private stderr.log; retain receipt, no edits to pinned upstream. GitHub exact readback verified; assistant did not execute tests.
