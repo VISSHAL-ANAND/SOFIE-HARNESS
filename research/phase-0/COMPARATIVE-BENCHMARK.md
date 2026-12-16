@@ -166,3 +166,20 @@ git pull origin main
 "$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/stock_cli_tool_probe.py
 ```
 No rebuild or SOFIE API key. Inspect new private receipt and diagnostics on failure.
+
+## EC-06b.4 operator acceptance — PASS
+
+Revision c497e74, 2026-12-16. Five offline tests PASS. Host and canonical worktree audit PASS (1828 entries, zero mismatches). Native run stock-cli-tool-preflight-7c1c74b072b148c5adb5e18fa9a145a0, immutable image sha256:2053673860dcda55e23245c21772a6479e8d1342b3f9e7ab85b2ceb50f11c785. All four CLI checks exit 0: version 715.38 ms, help 554.61 ms, catalog 2740.25 ms, tool run 4495.02 ms. Three accepted local SSE requests; two completed native tool events (shell, read), three step finishes, no error events or denied fixture calls, marker-only worktree and independent patch SHA-256 3a4c12ecd23ac6f0cbdedf2f75118767a9271338df05afcad711cba875905273 matches historical marker. Container removed, zero actual upstream attempts. Source SHA-256 900dbff0ac8f0839f194709d8e1614d81fe70aa200feec74104fc489ad096bf9. Every request advertised seven tools (edit, glob, grep, opencode_worktree_remove, read, shell, write); catalog_matches_sdk_six false. Extra tool not invoked. The intended restrictive policy did not establish identical catalog exposure to the SDK. No claim of permission bypass or safety of the extra tool from this evidence.
+
+## EC-06b.5 — matched native CLI budget-control experiment
+
+Implemented matched_cli_budget_probe.py at 1d5c7d12b2f2fface466f8391814f317fc717e04. Methodology decision: use the same unmodified upstream source CLI, common deny-by-default configuration, provider adapter, local endpoint implementation, prompt, model alias, tool catalog, immutable image, collector and hard request cap in both arms. Do not compare stock CLI with the six-tool SDK as though only one intervention differed. A rejects excess valid requests with HTTP 429 and permits native CLI settlement, bounded by a common 20-second post-denial watchdog. B sends the same rejection then requests CLI SIGTERM immediately; if grace expires, SIGKILL is a failed treatment boundary. Common 90-second outer worker deadline; fixture only. Both arms use the same EC Controller for atomic admission/telemetry, so the intervention under test is timing of supervised stopping, not all EC features. No claim that the constrained control is a default unrestricted stock product.
+
+Four fresh runs: A/B at cap 3 (normal completion) and A/B at cap 2 (marker preserved after denial). Same scripted shell/read/final sequence from accepted CLI probe. Validate exact seven advertised names and hash canonical tool schemas on each admitted request; require paired hashes equal. Extra worktree tool remains advertised in both arms but is never emitted by the fixed fixture. No live approval; before live use it must be removed or explicitly governed and tested. Four offline tests cover schema matching, rejection and cap. For normal pair require complete CLI outcome, zero denial; for exhausted pair require both admitted requests settled, one or more denials, B budget-triggered SIGTERM, no final response marker, independent patch hash match in every arm and cleanup. Record denied attempts and elapsed time without claiming improvement in advance. Equal caps within each pair; the cap-2 and cap-3 runs are different tests, not an efficiency comparison. Actual inference zero; synthetic fixture usage is not model usage. No changes to frozen source, image, accepted probes, or candidate task schedule; candidate arm definitions require explicit revised binding before any live runs.
+
+Run:
+```bash
+git pull origin main
+"$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/matched_cli_budget_probe.py
+```
+No API key or rebuild. Source exact readback verified, runtime not yet executed. Multi-repo agent environment and live provider transport, security of remaining tool exposure, deployment identities, quota and benchmark authorization still gated.
