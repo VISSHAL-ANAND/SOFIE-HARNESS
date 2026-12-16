@@ -271,7 +271,7 @@ def parser():
     plan.add_argument("id", help="Existing local session ID")
     build = sub.add_parser("build", help="Generate isolated candidate files; never apply or execute them")
     build.add_argument("id", help="Existing local session ID")
-    build.add_argument("--file", action="append", required=True, help="Approved simple Python filename; repeat for each file")
+    build.add_argument("--file", action="append", required=True, help="Approved relative source path; repeat for each file")
     mode = build.add_mutually_exclusive_group(required=True)
     mode.add_argument("--mock", action="store_true", help="Local native tool smoke, zero inference")
     mode.add_argument("--live", action="store_true", help="Use authorized SOFIE model after confirmation")
@@ -296,7 +296,7 @@ def main(argv=None):
             return 0
         if args.command == "doctor":
             emit({"version": VERSION, "python": sys.version.split()[0], "state_schema": SCHEMA,
-                  "gateway": ENDPOINT, "runtime_pin": PIN, "runtime_execution": "CANDIDATE_BUILDER_PREVIEW",
+                  "gateway": ENDPOINT, "runtime_pin": PIN, "runtime_execution": "SOURCE_SNAPSHOT_PREVIEW",
                   "mode": "LOCAL_PREVIEW", "network_probe": False})
             return 0
         start = args.project.expanduser().resolve()
