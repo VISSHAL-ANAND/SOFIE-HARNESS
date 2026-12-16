@@ -141,3 +141,29 @@ First run CODE only; review receipt and actual prediction before official gradin
 Operator reported revision 499a358 on 2026-12-16: combined suite 11/11 PASS (0.003 s), host check PASS; home free space 101391740928 bytes. The reviewed immutable image and committed-tree checks reached the first tracked worktree check, which returned exit 1 from git diff --quiet on the canonical agent image sha256:2053673860dcda55e23245c21772a6479e8d1342b3f9e7ab85b2ceb50f11c785. No key prompt, no live requests, no generated prediction. This does not establish actual modified file contents. Root with all capabilities dropped may lack access to private UID-1000 files; the prior nonroot repository preflight was clean. The exact cause of exit 1 was not established by its quiet output.
 
 Correction ce2bf103c10644fdaf2b8bd95697cb66dfe22efd replaces the quiet Git worktree check with read-only raw Git blob hashing and executable/type verification against each image's own HEAD. The canonical image is inspected under its tested worker UID/GID and official image under nonprivileged-capability root, with the same no-network/read-only restrictions. The script reads each tracked file, checks the Git blob hash and executable mode (or symlink target), reports bounded mismatch paths and reason labels, and blocks if any entry mismatches or the count is not 1828. It does not relax the existing mode-only comparison between committed trees. A new isolated temporary-repository test checks the clean, executable-change and content-change cases; combined suite 12 tests now authored. The new test and container inspection are not yet executed. No changes to tested worker/image/preflight; no Docker rebuild needed. Rerun the same repository_live.py command and only enter credentials after both tracked worktree audits and the live gate pass. Raw hashing does not verify untracked files or all dependency integrity. Exact GitHub readback verified.
+
+## First real SOFIE CODE repository pilot — request budget exhausted, patch retained
+
+Operator-reported revision 8223acb, 2026-12-16, run repo-live-6379720535374e83849b41b72917d0e1. Combined offline suite 12/12 PASS (0.215 s), host PASS, raw worktree checks 1828/1828 tracked entries per image with zero mismatches. Reviewed live gate PASS, gate SHA-256 d0ec323d6e3ec988d844e00b8c13f3531b94d4ca493187230c15b64bfd2be5c9, audit receipt SHA-256 dd7d7340a70bc94aa4e4a90e5c61ca4fb771d8a984f95a23e69e87806cb2e672. Existing canonical and official immutable images unchanged. Operator authorized live inference. Alias sofie-code-0, same public SymPy instance and pinned dataset as preflight, 12-request cap, requested output cap 2048 per call, 900 s wall limit. No model revision/quantization verified.
+
+| Request | Prompt tokens | Completion tokens | Total tokens | Upstream elapsed ms |
+|---|---:|---:|---:|---:|
+| 1 | 2384 | 115 | 2499 | 2067.43 |
+| 2 | 2640 | 63 | 2703 | 1302.14 |
+| 3 | 2732 | 50 | 2782 | 985.41 |
+| 4 | 4144 | 297 | 4441 | 4249.57 |
+| 5 | 4492 | 84 | 4576 | 1439.34 |
+| 6 | 4639 | 692 | 5331 | 9144.91 |
+| 7 | 5376 | 34 | 5410 | 907.61 |
+| 8 | 6148 | 2048 | 8196 | 35731.80 |
+| 9 | 8240 | 136 | 8376 | 2406.43 |
+| 10 | 8584 | 264 | 8848 | 4157.54 |
+| 11 | 8911 | 396 | 9307 | 5773.43 |
+| 12 | 10174 | 387 | 10561 | 5718.93 |
+| Total | 68464 | 4566 | 73030 | 73884.54 |
+
+All 12 real attempts HTTP 200 and matching reported alias. All 11 later requests rejected locally with HTTP 429 route_or_budget; no additional upstream attempts. SDK exit 1, FAILED_OR_UNKNOWN, 12 native tool calls, 2 tool failures (unknown error type), 19 blocked fetches, 23 catalog calls, feedback seen. Worker elapsed 176723.34 ms, including execution and collection/cleanup, excluding preliminary gate checks. Container removed. Independent patch SHA-256 fb98920b3f5e8182ebf169b56ec64eb1e564d8b4132a4ceff1400c68e4833472. Nonempty patch hash differs from empty SHA-256, private prediction.jsonl retained in state/runs/repo-live-6379720535374e83849b41b72917d0e1. Status INCOMPLETE_PATCH, official correctness UNKNOWN pending evaluation. Do not discard or repair the patch, rerun to replace this attempt, or increase the budget retrospectively.
+
+Findings: provider-reported input accounts for 93.75% of summed tokens (not necessarily billable uncached tokens); prompt grew from 2384 to 10174 tokens, 4.27x. Request 8 reached the requested output cap, but finish reason not logged. Eleven post-budget rejections show a termination/retry interaction worth investigating; local rejections consumed no additional SOFIE requests. Difference between total worker elapsed and summed upstream elapsed is 102838.80 ms; cannot attribute it entirely to retries because tool time, SDK processing, startup, patch collection and cleanup are included. Tool error root causes and contents of the patch not inspected by assistant. These observations motivate future context/budget/tool diagnostics and graceful stop experiments, not proof of harness improvement or general model ability.
+
+Next: inspect the candidate patch on the authorized disposable research host, confirm its hash and the official image identity, then evaluate the original prediction without any additional model inference. Do not use the reference solution or modify generated code. Official evaluation runs generated code; retain separate evaluator container and approved disposable environment. After grading, run THINK once with the same predeclared limits and task, then grade its original prediction even if the agent ends incomplete. No assistant-run evaluator or source changes in this recording step.
