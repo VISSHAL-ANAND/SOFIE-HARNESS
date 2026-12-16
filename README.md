@@ -26,9 +26,18 @@ The CLI and shared harness are the core product; a bespoke IDE or mobile UI is n
 
 ## Current phase
 
-Phase 0 — Research and architecture validation (started 2026-12-15). No production implementation yet.
+Phase 1 — Core CLI and local planning preview (started 2026-12-16). Exploratory Phase 0 research is preserved; formal architecture, security and comparative benchmarking gates remain open. The first product slice is not production-ready.
 
-Research sequence: charter → pinned OpenCode audit → Kiro capability gap analysis → literature review → SOFIE model qualification → controlled baseline → architecture decision and master specification.
+Quick start (Linux, Python 3.12+, no third-party dependencies):
+
+```bash
+python3 -m unittest discover -s tests -p 'test_sofie_cli.py' -v
+python3 sofie.py init
+python3 sofie.py session new "Design a small Python CLI with tests"
+python3 sofie.py session list
+```
+
+See [Phase 1 implementation and usage](docs/phase-1/README.md). Current commands manage private local sessions and optionally request a proposed engineering plan from SOFIE. Native OpenCode coding execution is not connected yet. No API key is required for offline commands.
 
 See the [master project plan and specification (draft)](docs/spec/README.md), [Phase 0 research plan](docs/phase-0/README.md) and [initial OpenCode audit](docs/phase-0/opencode-audit.md). The draft has 70 requirements, 70 acceptance cases and 49 delivery tasks; approval remains gated on research.
 
