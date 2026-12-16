@@ -253,12 +253,13 @@ def assert_isolation(info, relay, adapter):
     hc = info["HostConfig"]
     expected = {"/relay": relay.resolve(), ADAPTER: adapter.resolve()}
     mounts = info["Mounts"]
-    if (hc["NetworkMode"] != "none" or hc["Privileged"]
-            or "ALL" not in (hc.get("CapDrop") or []) or hc.get("Devices")
+    if (info["Image"] != IMAGE or hc["NetworkMode"] != "none" or hc["Privileged"]
+            or "ALL" not in (hc.get("CapDrop") or []) or hc.get("CapAdd") or hc.get("Devices") or hc.get("DeviceRequests")
             or hc.get("PidMode") not in ("", "private") or hc.get("IpcMode") != "private"
-            or not any(str(x).startswith("no-new-privileges") for x in hc.get("SecurityOpt", []))
+            or not any(x in ("no-new-privileges","no-new-privileges:true") for x in (hc.get("SecurityOpt") or []))
+            or any("unconfined" in x for x in (hc.get("SecurityOpt") or []))
             or info["Config"]["User"] != str(os.getuid()) + ":" + str(os.getgid())
-            or hc["Memory"] != 5 * 1024**3 or hc["PidsLimit"] != 256
+            or hc["Memory"] != 5 * 1024**3 or hc["MemorySwap"] != 5 * 1024**3 or hc["PidsLimit"] != 256
             or hc["NanoCpus"] != 2_000_000_000 or len(mounts) != 2
             or any(m["RW"] or expected.get(m["Destination"]) != Path(m["Source"]).resolve()
                    for m in mounts)):
@@ -377,7 +378,7 @@ def build(root, session, files, key=None, *, initial=None, context_mode="verbati
                "source_hashes": source_identity(),
                "adapter_sha256": hashlib.sha256(adapter.read_bytes()).hexdigest()}
     seed = {f: (READ_MARKER if mock and f not in writes else "") for f in files} if initial is None else initial
-    created = False
+    create_attempted = False
     try:
         with tempfile.TemporaryDirectory(prefix="sofie-product-") as tmp:
             relay_path = Path(tmp)
@@ -405,8 +406,8 @@ def build(root, session, files, key=None, *, initial=None, context_mode="verbati
                            "PATH=/opt/sofie-test-env/bin:/usr/local/bin:/usr/bin:/bin", "CI=1",
                            "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "PYTHONDONTWRITEBYTECODE=1",
                            "/opt/sofie-test-env/bin/python", "-c", BOOT, session["model"]]
+                    create_attempted = True
                     subprocess.run(cmd, check=True, timeout=30, stdout=subprocess.DEVNULL)
-                    created = True
                     inspect = json.loads(subprocess.check_output(["docker", "inspect", name], timeout=30))[0]
                     assert_isolation(inspect, relay_path, adapter)
                     with (directory / "worker.log").open("wb") as log:
@@ -426,6 +427,7 @@ def build(root, session, files, key=None, *, initial=None, context_mode="verbati
                                 proc.kill()
                                 proc.wait(timeout=10)
                 finally:
+                    controller.seal()
                     relay.shutdown()
                     thread.join(timeout=5)
                     relay.key = ""
@@ -485,8 +487,11 @@ def build(root, session, files, key=None, *, initial=None, context_mode="verbati
         receipt["error_type"] = type(exc).__name__
         receipt["diagnostic"] = str(exc) if isinstance(exc, ValueError) else "Runtime operation failed; inspect private worker.log."
     finally:
-        receipt["container_removed"] = not created or subprocess.run(["docker", "rm", "-f", name],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode == 0
+        try:
+            receipt["container_removed"] = not create_attempted or subprocess.run(["docker", "rm", "-f", name],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            receipt["container_removed"] = False
         if not receipt["container_removed"]:
             receipt["status"] = "FAILED_OR_UNKNOWN"
         receipt["receipt_path"] = str(directory / "receipt.json")
