@@ -46,6 +46,20 @@ def fields(row,names):
     require(isinstance(row,dict) and set(row)==set(names),"Invalid verifier record fields.")
 
 
+def strict_json(raw,limit=MAX_OUTPUT):
+    require(isinstance(raw,(bytes,str)) and len(raw if isinstance(raw,bytes) else raw.encode())<=limit,
+            "Observation JSON exceeds bound.")
+    def unique(pairs):
+        value={}
+        for key,item in pairs:
+            require(key not in value,"Duplicate observation JSON key.")
+            value[key]=item
+        return value
+    def invalid(_):
+        raise VerificationError("Nonfinite observation JSON.")
+    return json.loads(raw,object_pairs_hook=unique,parse_constant=invalid)
+
+
 def json_value(value,depth=0):
     """Strict finite, bounded JSON types; bool is not int."""
     require(depth<=8,"JSON nesting exceeds verifier bound.")
@@ -180,7 +194,7 @@ def identity():
     paths=[Path(__file__),WORKER,Path(wf.__file__),here/"sofie_spec.py",
            here/"sofie_engine.py",here/"sofie_repository.py"]
     return {"adapter":ADAPTER,"image":runtime.IMAGE,"runtime":runtime.source_identity(),
-            "components":{str(p.relative_to(here)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}}
+            "components":{str(p.resolve().relative_to(here)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}}
 
 
 def bounded_attach(name,payload):
@@ -249,10 +263,20 @@ def docker_observe(files,calls):
         wf.snapshot_payload(files)
         require(1<=len(calls)<=MAX_INVOCATIONS,"Verifier case bound.")
         # Defense in depth: accept only the worker's input schema.
+        seen=set()
         for call in calls:
             fields(call,("id","module","path","function","args","kwargs","predicate"))
-            require(call["path"]==module_path(call["module"],files) and IDENT.fullmatch(call["function"])
-                    and call["predicate"] in ("equals","idempotent","commutative"),"Invalid observation request.")
+            cid=call["id"]
+            require(type(cid) is str and bool(re.fullmatch(r"C[1-9][0-9]{0,2}:[0-9]{1,2}(?::shrink:[0-9]{1,2})?",cid))
+                    and cid not in seen,"Invalid or duplicate case ID.")
+            seen.add(cid)
+            require(call["path"]==module_path(call["module"],files) and type(call["function"]) is str
+                    and IDENT.fullmatch(call["function"]) and call["predicate"] in ("equals","idempotent","commutative"),
+                    "Invalid observation request.")
+            require(type(call["args"]) is list and type(call["kwargs"]) is dict,"Invalid observation arguments.")
+            if call["predicate"]!="equals":
+                require(not call["kwargs"] and len(call["args"])==(2 if call["predicate"]=="commutative" else 1)
+                        and all(type(x) is int for x in call["args"]),"Invalid property arguments.")
             bounded_value(call["args"])
             bounded_value(call["kwargs"])
         payload=wf.canonical({"files":files,"calls":calls}).encode()
@@ -274,7 +298,7 @@ def docker_observe(files,calls):
         info=json.loads(subprocess.check_output(["docker","inspect",name],timeout=30))[0]
         require(isolated(info,user),"Verifier isolation mismatch.")
         raw=bounded_attach(name,payload)
-        data=json.loads(raw)
+        data=strict_json(raw)
         fields(data,("kind","rows"))
         require(data["kind"]=="sofie_function_observations_v1" and type(data["rows"]) is list,
                 "Invalid observation envelope.")
@@ -289,7 +313,8 @@ def docker_observe(files,calls):
             except (OSError,subprocess.SubprocessError):
                 result["container_removed"]=False
         else:
-            result["container_removed"]=False
+            # No create was attempted, so no new container requires cleanup.
+            result["container_removed"]=True
         if not result["container_removed"]:
             result={"status":"UNKNOWN","reason":"CLEANUP_UNCONFIRMED","container_removed":False}
         result["elapsed_ms"]=round((time.monotonic()-started)*1000,2)
@@ -344,13 +369,17 @@ def shrink(files,check,call,runner):
     original=call["args"]
     candidates=shrink_args(original,g)
     report={"generator":g,"original":original,"minimized":original,"attempted":0,
-            "method":"single-round-integer-toward-zero/v1","replay_case":call["id"]}
+            "method":"single-round-integer-toward-zero/v1","replay_case":call["id"],
+            "container_removed":True}
     if not candidates:
         return report
     pairs=[(check,{**call,"id":call["id"]+":shrink:"+str(i),"args":a}) for i,a in enumerate(candidates)]
     report["attempted"]=len(pairs)
     try:
-        rows=read_observations(pairs,runner(files,[c for _,c in pairs]))
+        report["container_removed"]=False
+        transport=runner(files,[c for _,c in pairs])
+        report["container_removed"]=isinstance(transport,dict) and transport.get("container_removed") is True
+        rows=read_observations(pairs,transport)
         report["observed"]=len(rows)
         # All replacements must themselves be observed failures.
         failures=[c["args"] for _,c,_,status in rows if status=="FAIL"]
@@ -370,9 +399,10 @@ def verify(files,manifest,view,task_ids,*,runner=docker_observe):
     result={"adapter":ADAPTER,"identity":identity(),"spec_sha256":view["sha256"],
             "manifest_sha256":wf.digest(manifest),"snapshot_sha256":wf.digest(payload),
             "task_ids":sorted(set(task_ids)),"case_count":len(pairs),"checks":[],
-            "status":"UNKNOWN"}
+            "status":"UNKNOWN","container_removed":False}
     try:
         transport=runner(files,[call for _,call in pairs])
+        result["container_removed"]=isinstance(transport,dict) and transport.get("container_removed") is True
         rows=read_observations(pairs,transport)
         first_property_failure=None
         checks={}
@@ -381,6 +411,9 @@ def verify(files,manifest,view,task_ids,*,runner=docker_observe):
                 "requirement_id":check["requirement_id"],"cases":[]})
             case={"id":call["id"],"status":status,"observation_sha256":wf.digest(row)}
             group["cases"].append(case)
+            if check["kind"]=="property":
+                group["predicate"]=check["predicate"]
+                group["generator"]=check["generator"]
             if status=="FAIL" and check["kind"]=="property" and first_property_failure is None:
                 first_property_failure=(check,call,group)
         for group in checks.values():
@@ -392,7 +425,8 @@ def verify(files,manifest,view,task_ids,*,runner=docker_observe):
         if result["status"]=="FAIL" and first_property_failure:
             check,call,group=first_property_failure
             group["counterexample"]=shrink(files,check,call,runner)
-        result["container_removed"]=True
+            if group["counterexample"]["container_removed"] is not True:
+                result.update(status="UNKNOWN",reason="SHRINK_CLEANUP_UNCONFIRMED",container_removed=False)
     except (ValueError,TypeError,KeyError,RuntimeError,OSError,AttributeError):
         result.update(status="UNKNOWN",reason="INCOMPLETE_OR_INVALID_OBSERVATIONS",checks=[])
     return result
