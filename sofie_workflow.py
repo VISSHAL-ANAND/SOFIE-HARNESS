@@ -8,7 +8,6 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
-import os
 import sqlite3
 import uuid
 
@@ -26,6 +25,8 @@ DDL=(
        charged INTEGER NOT NULL DEFAULT 0 CHECK(charged>=0 AND charged<=budget),
        status TEXT NOT NULL CHECK(status IN ('READY','RUNNING','FAILED','BLOCKED','RECOVERY_REQUIRED','STALE','VERIFIED')),
        created TEXT NOT NULL)""",
+    """CREATE UNIQUE INDEX ve_one_open_spec ON ve_runs(spec_id)
+       WHERE status IN ('READY','RUNNING','RECOVERY_REQUIRED')""",
     """CREATE TABLE ve_checkpoints (
        run_id TEXT NOT NULL REFERENCES ve_runs(id), id TEXT NOT NULL,
        parent TEXT, payload TEXT NOT NULL, evidence TEXT NOT NULL,
@@ -129,6 +130,7 @@ def binding_for(view,manifest,files,policy,identity):
     require(set(files)==set(view["scope"]),"Snapshot must cover exact approved scope.")
     return {"schema":1,"spec_id":view["spec_id"],"spec_sha256":view["sha256"],
             "approval_sha256":digest(view["approvals"]),"manifest_sha256":digest(manifest),
+            "manifest":manifest,
             "initial_hashes":snapshot_payload(files)["hashes"],
             "policy":policy,"environment":identity,
             "tasks":view["document"]["tasks"],"order":view["analysis"]["order"]}
@@ -163,12 +165,25 @@ def read_checkpoint(db,rid,cid):
 
 
 def create(root,view,manifest,files,policy,identity,budget):
+    """Internal admission; caller holds the spec session lock and approves the manifest."""
+    from sofie_spec import load
+    from sofie_repository import snapshot
+    from sofie_engine import ExecutionPolicy
     require(type(budget) is int and 1<=budget<=MAX_BUDGET,"Invalid workflow request budget.")
-    binding=binding_for(view,manifest,files,policy,identity)
+    current=load(root,view["spec_id"])
+    require(current["sha256"]==view["sha256"] and current["approvals"]==view["approvals"]
+            and current["status"]=="APPROVED","Specification changed before admission.")
+    require(policy==ExecutionPolicy(current["model"],policy.get("context_policy")).receipt(),
+            "Invalid execution policy binding.")
+    require(snapshot(root,current["scope"])==files,"Source changed before admission.")
+    binding=binding_for(current,manifest,files,policy,identity)
     payload=snapshot_payload(files)
     initial,record=checkpoint(None,payload,{"verified_tasks":[],"checks":[]})
     rid=uuid.uuid4().hex
     with transaction(root) as db:
+        require(db.execute("SELECT 1 FROM ve_runs WHERE spec_id=? AND status IN ('READY','RUNNING','RECOVERY_REQUIRED')",
+                           (view["spec_id"],)).fetchone() is None,
+                "An open workflow already owns this specification.")
         db.execute("INSERT INTO ve_runs VALUES(?,?,?,?,?,?,?,0,'READY',?)",
                    (rid,view["spec_id"],canonical(binding),digest(binding),initial,initial,budget,now()))
         db.execute("INSERT INTO ve_checkpoints VALUES(?,?,?,?,?)",
@@ -188,11 +203,26 @@ def inspect(root,rid):
         return row
 
 
-def reserve(root,rid,task_id,expected_head,limit=MAX_ATTEMPT):
+def assert_current(root,row,identity):
+    from sofie_spec import load
+    from sofie_repository import snapshot
+    binding=row["binding"]
+    view=load(root,row["spec_id"])
+    require(view["status"]=="APPROVED" and view["sha256"]==binding["spec_sha256"]
+            and digest(view["approvals"])==binding["approval_sha256"],"Stale specification approval.")
+    require(snapshot_payload(snapshot(root,view["scope"]))["hashes"]==binding["initial_hashes"],
+            "Working tree changed; workflow is stale.")
+    require(identity==binding["environment"],"Execution environment changed.")
+    require(digest(binding["manifest"])==binding["manifest_sha256"],"Manifest integrity mismatch.")
+    return view
+
+
+def reserve(root,rid,task_id,expected_head,identity,limit=MAX_ATTEMPT):
     require(type(limit) is int and 1<=limit<=MAX_ATTEMPT,"Invalid attempt limit.")
     with transaction(root) as db:
         row=run_row(db,rid)
         require(row["status"]=="READY" and row["head"]==expected_head,"Workflow not ready at expected head.")
+        assert_current(root,row,identity)
         cp=read_checkpoint(db,rid,row["head"])
         verified=set(cp["evidence"]["verified_tasks"])
         tasks={t["id"]:t for t in row["binding"]["tasks"]}
@@ -228,8 +258,8 @@ def settle_failed(root,rid,aid,*,observed_fail,receipt):
         actual=receipt.get("actual_upstream_attempts")
         control=receipt.get("execution_control")
         settled=(type(actual) is int and 0<=actual<=a["allowance"]
-                 and isinstance(control,dict) and control.get("attempts")==actual
-                 and control.get("settled")==actual and control.get("in_flight")==0
+                 and isinstance(control,dict) and all(type(control.get(k)) is int for k in ("attempts","settled","in_flight"))
+                 and control.get("attempts")==actual and control.get("settled")==actual and control.get("in_flight")==0
                  and receipt.get("container_removed") is True)
         status="FAILED" if observed_fail is True and settled else "RECOVERY_REQUIRED"
         # Store bounded numeric/status metadata only, no key, source or raw model output.
@@ -248,17 +278,21 @@ def settle_failed(root,rid,aid,*,observed_fail,receipt):
 
 
 def recover_inactive(root,rid):
-    """Caller must hold the existing exclusive spec session lock.
+    """Acquire exclusive spec session lock before reconciling an inactive run.
 
-    No silent replay or refund. A crashed attempt remains charged and blocked.
+    No silent replay or refund. The crashed attempt remains charged and blocked.
     """
+    from sofie import session_lock
     with transaction(root) as db:
-        row=run_row(db,rid)
-        if row["status"]!="RUNNING":
-            return row["status"]
-        a=db.execute("SELECT id FROM ve_attempts WHERE run_id=? AND status='RUNNING'",(rid,)).fetchone()
-        require(a is not None,"Running workflow has no active attempt.")
-        db.execute("UPDATE ve_attempts SET status='RECOVERY_REQUIRED' WHERE id=?",(a["id"],))
-        db.execute("UPDATE ve_runs SET status='RECOVERY_REQUIRED' WHERE id=?",(rid,))
-        event(db,rid,"RECOVERY_REQUIRED",a["id"])
-        return "RECOVERY_REQUIRED"
+        sid=run_row(db,rid)["spec_id"]
+    with session_lock(root,sid):
+        with transaction(root) as db:
+            row=run_row(db,rid)
+            if row["status"]!="RUNNING":
+                return row["status"]
+            a=db.execute("SELECT id FROM ve_attempts WHERE run_id=? AND status='RUNNING'",(rid,)).fetchone()
+            require(a is not None,"Running workflow has no active attempt.")
+            db.execute("UPDATE ve_attempts SET status='RECOVERY_REQUIRED' WHERE id=?",(a["id"],))
+            db.execute("UPDATE ve_runs SET status='RECOVERY_REQUIRED' WHERE id=?",(rid,))
+            event(db,rid,"RECOVERY_REQUIRED",a["id"])
+            return "RECOVERY_REQUIRED"
