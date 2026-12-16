@@ -52,6 +52,12 @@ bash research/phase-0/run-sdk-probe.sh --sudo-net "$HOME/sofie-opencode-v2.5.1"
 
 The previous temp checkout was scheduled for cleanup by the EXIT trap, so first persistent run may need a full clone/install. Runner revision 54f67c832fc535620498d83a89da37fe1b0d0cbb retains explicitly supplied checkout and records successful installation identity in its Git metadata. Later runs reuse existing node_modules only when marker matches exact pinned commit and Bun version; this is a convenience, not dependency integrity attestation. Use only a dedicated trusted disposable checkout, never production sources. If dependencies become suspect, delete its install marker and reinstall in that checkout. The isolated test guard remains mandatory.
 
+## Second attempt — 2026-12-16 (operator-reported)
+
+Persistent checkout at ~/sofie-opencode-v2.5.1: isolation preflight and pinned clone succeeded. Bun reported 1,561 installed packages, DNSResolveFailed for @ibm/plex@6.4.1 and other tarball warnings, failed to install one package after 34,521.68 seconds. The SDK probe was not reached. No new model compatibility result. The partial checkout should be retained; do not remove node_modules, change the lockfile, trust all blocked postinstalls, or relax inference isolation.
+
+Runner revision 2278b0d3320e57ce9c9cdd2a29364ef08adb93e7 adds a credential-free npm registry HTTPS preflight (20-second request limit), 25-minute dependency install timeout and a dedicated persistent Bun package cache inside the disposable checkout's Git directory. A successful locked install is still required before executing SDK tests. Retry with the same checkout after connectivity recovers. These timeout/cache changes were read back from GitHub; actual runtime verification is pending. The timeout is an operational guard, not an estimate of completion time.
+
 ## Expected output if successful (not yet fully observed)
 
 Each probe prints a JSON PASS record only after its assertion succeeds:
