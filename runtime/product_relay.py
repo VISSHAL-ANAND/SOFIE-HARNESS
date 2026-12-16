@@ -88,10 +88,24 @@ class ProductController(ec.Controller):
     def __init__(self, max_requests):
         super().__init__(max_requests)
         self.consecutive_failures = 0
+        self.lock = threading.RLock()
+        self.sealed = False
+
+    def reserve(self):
+        with self.lock:
+            if self.sealed:
+                return None
+            return super().reserve()
+
+    def seal(self):
+        # Closing a successful worker is not a budget exhaustion or circuit stop.
+        # No late handler can reserve after the final accounting boundary.
+        with self.lock:
+            self.sealed = True
 
     def settle(self, index, outcome, metadata=None, reason=None, http_status=None):
-        self.finish(index, outcome, metadata, reason, http_status)
         with self.lock:
+            self.finish(index, outcome, metadata, reason, http_status)
             self.consecutive_failures = 0 if outcome == "accepted" else self.consecutive_failures + 1
             if self.consecutive_failures >= MAX_CONSECUTIVE_FAILURES and not self.stop_requested.is_set():
                 self.stop_reason = "REPEATED_UPSTREAM_FAILURE"
