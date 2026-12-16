@@ -2,6 +2,7 @@
 import argparse
 import getpass
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -134,6 +135,57 @@ def validate_response(raw, stream, workspace, filenames):
     return len(calls)
 
 
+class LocalPreflight:
+    """Deterministic B01 protocol fixture; cannot contact an upstream server."""
+    def __init__(self, model):
+        self.model = model
+        self.calls = 0
+
+    def open(self, request, timeout=None):
+        from email.message import Message
+        body = json.loads(request.data)
+        names = {t["function"]["name"] for t in body.get("tools", [])}
+        step = self.calls
+        self.calls += 1
+        feedback = sum(m["role"] == "tool" for m in body["messages"])
+        if body["model"] != self.model or step != feedback or step > 2:
+            raise ValueError("preflight fixture mismatch")
+        if step < 2:
+            name = ("read", "write")[step]
+            if name not in names:
+                raise ValueError("preflight tool missing")
+            args = {"path": "limits.py"}
+            if step == 1:
+                args["content"] = "def clamp(value, low, high):\n    return min(high, max(low, value))\n"
+            call = {"index": 0, "id": f"call_preflight_{step}", "type": "function",
+                    "function": {"name": name, "arguments": json.dumps(args)}}
+            message = {"role": "assistant", "tool_calls": [call], "content": None}
+            finish = "tool_calls"
+        else:
+            message = {"role": "assistant", "content": "PREFLIGHT_DONE"}
+            finish = "stop"
+        base = {"id": f"preflight_{step}", "model": self.model, "created": 1}
+        if body["stream"]:
+            chunks = [
+                {**base, "object": "chat.completion.chunk",
+                 "choices": [{"index": 0, "delta": message, "finish_reason": None}]},
+                {**base, "object": "chat.completion.chunk",
+                 "choices": [{"index": 0, "delta": {}, "finish_reason": finish}]},
+            ]
+            raw = b"".join(b"data: " + json.dumps(c).encode() + b"\n\n" for c in chunks) + b"data: [DONE]\n\n"
+            mime = "text/event-stream"
+        else:
+            if step < 2:
+                message["tool_calls"][0].pop("index")
+            raw = json.dumps({**base, "object": "chat.completion",
+                             "choices": [{"index": 0, "message": message, "finish_reason": finish}]}).encode()
+            mime = "application/json"
+        response = io.BytesIO(raw)
+        response.headers = Message()
+        response.headers["Content-Type"] = mime
+        return response
+
+
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -162,6 +214,19 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_response(raw.replace(b"limits.py", b"../secrets"), True, Path("/tmp/work"), ["limits.py"])
 
+    def test_local_preflight(self):
+        from urllib.request import Request
+        fake = LocalPreflight(MODELS[0])
+        messages = [{"role": "user", "content": "test"}]
+        tools = [{"type": "function", "function": {"name": n}} for n in ("read", "write")]
+        for step in range(3):
+            body = {"model": MODELS[0], "stream": True, "messages": messages, "tools": tools}
+            with fake.open(Request(BASE + "/chat/completions", json.dumps(body).encode())) as response:
+                raw = response.read()
+            self.assertTrue(transport.response_identity(raw, True, MODELS[0]))
+            self.assertEqual(validate_response(raw, True, Path("/tmp/work"), ["limits.py"]), int(step < 2))
+            messages += [{"role": "assistant", "content": ""}, {"role": "tool", "content": "fixture"}]
+
     def test_nonstream(self):
         def payload(name, args):
             return json.dumps({"choices": [{"message": {"tool_calls": [{"id": "call1",
@@ -182,12 +247,17 @@ def self_test():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--preflight", action="store_true", help="B01 local SDK fixture; no real key or upstream API")
     parser.add_argument("--model", choices=MODELS)
     parser.add_argument("--task", choices=fixtures.TASKS, default="B01")
     parser.add_argument("--checkout", type=Path, default=Path.home() / "sofie-opencode-v2.5.1")
     args = parser.parse_args()
     if args.self_test:
         return self_test()
+    if args.preflight:
+        if args.task != "B01":
+            parser.error("local preflight supports B01 only")
+        args.model = args.model or MODELS[0]
     if not args.model or not sys.stdin.isatty() or os.geteuid() == 0:
         parser.error("select model; run interactively as normal user")
     here = Path(__file__).resolve().parent
@@ -198,16 +268,20 @@ def main():
         return 2
     print(f"Task {args.task}; {args.model}; up to {MAX_REQUESTS} requests, {MAX_OUTPUT} output tokens/request.")
     print("Only synthetic files; no shell or execution of generated Python. Use a disposable research environment.")
-    if input("Confirm authorized access, quota and disposable environment [type YES]: ") != "YES":
-        return 2
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", getpass.GetPassWarning)
-        key = getpass.getpass("SOFIE API key (hidden): ").strip()
-    if not key or any(c in key for c in "\r\n"):
-        parser.error("invalid key")
+    if args.preflight:
+        print("LOCAL PREFLIGHT: deterministic fixture; no real API calls or API key.")
+        key = "local-fixture-only"
+    else:
+        if input("Confirm authorized access, quota and disposable environment [type YES]: ") != "YES":
+            return 2
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            key = getpass.getpass("SOFIE API key (hidden): ").strip()
+        if not key or any(c in key for c in "\r\n"):
+            parser.error("invalid key")
     task = fixtures.TASKS[args.task]
     started = time.monotonic()
-    report = {"kind": "coding_pilot", "task": args.task, "model": args.model, "upstream_pin": PIN,
+    report = {"kind": "coding_pilot", "mode": "local_preflight" if args.preflight else "live", "task": args.task, "model": args.model, "upstream_pin": PIN,
               "identity_revision": None, "quantization": None, "max_requests": MAX_REQUESTS,
               "max_output_per_request": MAX_OUTPUT, "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               "source_hashes": {name: digest(here / name) for name in (
@@ -228,6 +302,8 @@ def main():
                              validate_response=lambda raw, stream: validate_response(
                                  raw, stream, workspace, task["files"])) as relay:
             del key
+            if args.preflight:
+                relay.opener = LocalPreflight(args.model)
             os.chmod(socket, 0o600)
             thread = threading.Thread(target=relay.serve_forever, daemon=True)
             thread.start()
@@ -237,7 +313,9 @@ def main():
                 report["sdk_exit"] = result.returncode
                 with relay.lock:
                     report.update(requests=relay.count, successful_requests=relay.success, rejected=relay.rejected,
-                                  feedback_seen=relay.feedback, request_receipts=list(relay.receipts))
+                                  feedback_seen=relay.feedback, request_receipts=list(relay.receipts),
+                                  rejection_receipts=list(relay.rejection_receipts),
+                                  actual_upstream_attempts=0 if args.preflight else relay.count)
             finally:
                 relay.shutdown()
                 thread.join()
