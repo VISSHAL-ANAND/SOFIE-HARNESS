@@ -195,8 +195,8 @@ def tree_records(raw,algorithm):
         space=raw.find(b" ",pos)
         end=raw.find(b"\0",space+1) if space>=0 else -1
         require(space>pos and end>space+1 and end+1+width<=len(raw),"Malformed Git tree object.")
-        mode=raw[pos:space].decode("ascii")
         try:
+            mode=raw[pos:space].decode("ascii")
             name=valid_component(raw[space+1:end].decode("ascii"))
         except UnicodeError as exc:
             raise SnapshotError("Non-ASCII committed path unsupported in V1.") from exc
@@ -276,7 +276,58 @@ def capture(root,commit):
                     entries.append(Entry(path,mode,child,blob))
         visit(tree,"")
     require(bool(entries),"No supported committed files.")
-    return Snapshot(commit,tree,algorithm,tuple(sorted(entries,key=lambda e:e.path)))
+    snapshot=Snapshot(commit,tree,algorithm,tuple(sorted(entries,key=lambda e:e.path)))
+    validate_snapshot(snapshot)
+    return snapshot
+
+
+def validate_snapshot(snapshot):
+    """Rebuild the canonical Git tree identity from bounded exact file bytes.
+
+    This also checks path conflicts and regular modes before private export.
+    The commit-to-tree binding was independently checked by capture().
+    """
+    require(isinstance(snapshot,Snapshot) and snapshot.algorithm in ("sha1","sha256")
+            and oid_ok(snapshot.commit,snapshot.algorithm) and oid_ok(snapshot.tree,snapshot.algorithm),
+            "Invalid snapshot identity.")
+    require(isinstance(snapshot.entries,tuple) and 0<len(snapshot.entries)<=MAX_FILES,
+            "Snapshot inventory exceeds bound.")
+    tree={}
+    seen=set()
+    total=0
+    for entry in snapshot.entries:
+        require(isinstance(entry,Entry),"Invalid snapshot entry.")
+        valid_path(entry.path)
+        require(entry.path not in seen and entry.mode in MODES and type(entry.data) is bytes
+                and len(entry.data)<=MAX_FILE and oid_ok(entry.oid,snapshot.algorithm),"Invalid snapshot entry.")
+        total+=len(entry.data)
+        require(total<=MAX_BYTES,"Snapshot byte bound.")
+        seen.add(entry.path)
+        actual=hashlib.new(snapshot.algorithm,b"blob "+str(len(entry.data)).encode()+b"\0"+entry.data).hexdigest()
+        require(actual==entry.oid,"Snapshot blob identity mismatch.")
+        node=tree
+        parts=entry.path.split("/")
+        for part in parts[:-1]:
+            node=node.setdefault(part,{})
+            require(isinstance(node,dict),"Snapshot file/directory conflict.")
+        require(parts[-1] not in node,"Snapshot file/directory conflict.")
+        node[parts[-1]]=entry
+    require(list(e.path for e in snapshot.entries)==sorted(seen),"Snapshot inventory order mismatch.")
+    dirs=0
+    tree_bytes=0
+    def rebuild(node):
+        nonlocal dirs,tree_bytes
+        dirs+=1
+        require(dirs<=MAX_DIRS,"Repository directory count exceeds bound.")
+        records=[]
+        for name,item in sorted(node.items(),key=lambda x:x[0]+("/" if isinstance(x[1],dict) else "")):
+            mode,oid=("40000",rebuild(item)) if isinstance(item,dict) else (item.mode,item.oid)
+            records.append(mode.encode()+b" "+name.encode()+b"\0"+bytes.fromhex(oid))
+        raw=b"".join(records)
+        tree_bytes+=len(raw)
+        require(len(raw)<=MAX_TREE and tree_bytes<=MAX_TREE_BYTES,"Snapshot tree exceeds bound.")
+        return hashlib.new(snapshot.algorithm,b"tree "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
+    require(rebuild(tree)==snapshot.tree,"Snapshot tree identity mismatch.")
 
 
 def export(snapshot,parent,approved_digest):
@@ -285,8 +336,8 @@ def export(snapshot,parent,approved_digest):
     Parent must be operator-owned and private. Only a newly created directory is
     written. This is preparation, not a live runtime or workflow checkpoint.
     """
-    require(isinstance(snapshot,Snapshot) and approved_digest==snapshot.digest(),
-            "Exact snapshot manifest approval required.")
+    validate_snapshot(snapshot)
+    require(approved_digest==snapshot.digest(),"Exact snapshot manifest approval required.")
     parent=Path(parent)
     st=parent.lstat()
     require(stat.S_ISDIR(st.st_mode) and st.st_uid==os.getuid() and not st.st_mode&0o077,
@@ -295,18 +346,7 @@ def export(snapshot,parent,approved_digest):
     try:
         source=folder/"source"
         source.mkdir(mode=0o700)
-        seen=set()
-        total=0
-        require(0<len(snapshot.entries)<=MAX_FILES,"Snapshot inventory exceeds bound.")
         for entry in snapshot.entries:
-            valid_path(entry.path)
-            require(entry.path not in seen and entry.mode in MODES and type(entry.data) is bytes
-                    and len(entry.data)<=MAX_FILE,"Invalid snapshot entry.")
-            total+=len(entry.data)
-            require(total<=MAX_BYTES,"Snapshot byte bound.")
-            seen.add(entry.path)
-            actual=hashlib.new(snapshot.algorithm,b"blob "+str(len(entry.data)).encode()+b"\0"+entry.data).hexdigest()
-            require(actual==entry.oid,"Snapshot blob identity mismatch.")
             dest=source/entry.path
             dest.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
             with dest.open("xb") as stream:
