@@ -1,0 +1,2111 @@
+{
+  "schema_version": 1,
+  "plan_revision": "1.0",
+  "as_of": "2026-12-16",
+  "approval": "PROPOSED_OPERATOR_REVIEW",
+  "plan": "MASTER-EXECUTION-PLAN.md",
+  "status_authority": "This file; update with evidence at end of every work session",
+  "current_branch": "repository-engineering-v1",
+  "base_code": "a46857531cb5c0b0de1d1f626afdba66a8bee204",
+  "next_ready": "M01.1",
+  "current_gate": "M01",
+  "status_legend": {
+    "READY": "eligible after plan approval",
+    "READY_PARALLEL": "non-live parallel work eligible after approval",
+    "PENDING": "not started or dependencies unmet",
+    "IN_PROGRESS": "implementation underway",
+    "ACCEPTED_SCOPE": "specified scoped exit evidence accepted",
+    "BLOCKED": "specific failure or missing prerequisite",
+    "BLOCKED_OPERATOR": "external decision or access needed",
+    "FAILED": "observed failure",
+    "STALE": "material invalidation of previously accepted evidence"
+  },
+  "historical_evidence": [
+    {
+      "id": "W5",
+      "status": "ACCEPTED_SCOPE",
+      "revision": "110a881",
+      "basis": "operator-reported actual Docker acceptance; 92 offline tests, scoped mock, generic positive and negative, legacy REST",
+      "ledger": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/blob/verified-execution-v1/docs/phase-1/VERIFIED-EXECUTION-STATUS.md"
+    },
+    {
+      "id": "W6",
+      "status": "ACCEPTED_SCOPE",
+      "revision": "ce98e6d",
+      "basis": "operator-reported live VERIFIED; 2 tasks, 6 final checks, 3 checkpoints, 6/16 requests, 12214 tokens",
+      "ledger": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/blob/verified-execution-v1/docs/phase-1/VERIFIED-EXECUTION-STATUS.md",
+      "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49759590093"
+    },
+    {
+      "id": "RE-01",
+      "status": "ACCEPTED_SCOPE",
+      "revision": "7aa95fabe83ba55ca8613fd5a44288022d46e9b8",
+      "basis": "111/111 CI and real committed 81-file 1032914-byte snapshot; local export fixture",
+      "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49763812341",
+      "ledger": "../phase-1/REPOSITORY-ENGINEERING-STATUS.md"
+    }
+  ],
+  "formal_release_gates": [
+    {
+      "id": "G0",
+      "verdict": "UNKNOWN",
+      "evidence": [],
+      "note": "Original gate in tasks.md; scoped milestone evidence is not a formal release verdict"
+    },
+    {
+      "id": "G1",
+      "verdict": "UNKNOWN",
+      "evidence": [],
+      "note": "Original gate in tasks.md; scoped milestone evidence is not a formal release verdict"
+    },
+    {
+      "id": "G2",
+      "verdict": "UNKNOWN",
+      "evidence": [],
+      "note": "Original gate in tasks.md; scoped milestone evidence is not a formal release verdict"
+    },
+    {
+      "id": "G3",
+      "verdict": "UNKNOWN",
+      "evidence": [],
+      "note": "Original gate in tasks.md; scoped milestone evidence is not a formal release verdict"
+    },
+    {
+      "id": "G4",
+      "verdict": "UNKNOWN",
+      "evidence": [],
+      "note": "Original gate in tasks.md; scoped milestone evidence is not a formal release verdict"
+    },
+    {
+      "id": "G5",
+      "verdict": "UNKNOWN",
+      "evidence": [],
+      "note": "Original gate in tasks.md; scoped milestone evidence is not a formal release verdict"
+    },
+    {
+      "id": "G6",
+      "verdict": "UNKNOWN",
+      "evidence": [],
+      "note": "Original gate in tasks.md; scoped milestone evidence is not a formal release verdict"
+    },
+    {
+      "id": "G7",
+      "verdict": "UNKNOWN",
+      "evidence": [],
+      "note": "Original gate in tasks.md; scoped milestone evidence is not a formal release verdict"
+    }
+  ],
+  "work_items": [
+    {
+      "id": "M00.1",
+      "deliverable": "Inventory existing Phase 0 audit, SDK/CLI evidence, runtime choice and provenance; finish reuse-versus-extension ADR, related-work and Kiro capability mapping. Keep source pin and license inventory. Do not rerun valid frozen evidence unnecessarily.",
+      "depends_on": [],
+      "state": "READY_PARALLEL",
+      "requirements_owned": [
+        "CORE-02"
+      ],
+      "legacy_tasks_owned": [
+        "P0.1",
+        "P0.2",
+        "P0.3",
+        "P0.6"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M00.2",
+      "deliverable": "Obtain institution-approved deployment catalog (IDs, serving revision, quantization, context, tool/streaming capability and quotas); define access, identity, roles, resource policy, retention, allowed clients, institutional rollout owner. Use existing alias observations as preliminary only. No guessed model inventory.",
+      "depends_on": [],
+      "state": "BLOCKED_OPERATOR",
+      "requirements_owned": [
+        "CORE-04"
+      ],
+      "legacy_tasks_owned": [
+        "P0.4"
+      ],
+      "evidence": [],
+      "blockers": [
+        "Institutional model inventory and operating policy not yet approved"
+      ],
+      "external_gate": null
+    },
+    {
+      "id": "M00.3",
+      "deliverable": "Freeze evaluation rules and initial exploratory baseline plan, review task/evaluator licenses, dataset splits and budget. Complete model qualification before enabling new aliases. Obtain sponsor review and resolve G0 open decisions; baseline experiments may be scheduled under M03.",
+      "depends_on": [
+        "M00.1",
+        "M00.2"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [
+        "P0.7"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M01.1",
+      "deliverable": "Preserve exact commit object proof with tree/blob identity; revalidate complete binding when loading/exporting artifacts. Add negative tests for changed commit, modes, bytes, path conflicts and malformed manifests. Keep full commit identity independent of a mutable ref.",
+      "depends_on": [],
+      "state": "READY",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M01.2",
+      "deliverable": "Publish private content-addressed artifact atomically (bounded staging, fsync, same-filesystem atomic publication, validated manifests, readback, interrupted staging cleanup). Define artifact lifetime and ledger pointer contract; no second scheduler/state store. Test corruption, interrupted writes, existing identical artifact, conflicting hash/path and access permissions.",
+      "depends_on": [
+        "M01.1"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M01.3",
+      "deliverable": "Define managed path exclusions, conservative content screening and separate source disclosure authorization. Before any inference, show exact manifest and policy, require explicit approval, fail closed on protected paths or unresolved findings. Screen without printing secret values; synthetic canary tests. Commit-only input remains intentional. No promise that scanning proves absence of all secrets.",
+      "depends_on": [
+        "M01.2"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "SEC-04"
+      ],
+      "legacy_tasks_owned": [],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M01.4",
+      "deliverable": "Measure capture/export resource use on the actual repo and generated larger repositories; test file, directory, byte and time boundaries and graceful rejection. Simplify normal inspection to resolve HEAD once and display pinned commit; keep explicit full-ID option. Avoid unnecessary duplicate reads by reusing approved immutable artifact.",
+      "depends_on": [
+        "M01.3"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M02.1",
+      "deliverable": "Build/qualify clean general runtime and separate pinned project environment. Reuse native SDK adapter and upstream dependency lock; exclude prior task source, gold patches, evaluator, secrets. Record image, OS, interpreter, dependency and tool inventory. Read-only root, bounded writable storage, nonroot, no capabilities, no network except approved host relay mechanism; verify process, time, CPU, memory, disk and output limits, cleanup and canaries. Block shell if storage/cleanup cannot be bounded.",
+      "depends_on": [
+        "M01.4"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "NFR-01"
+      ],
+      "legacy_tasks_owned": [
+        "F1.1"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M02.2",
+      "deliverable": "Enable native read/glob/grep/edit/write/foreground shell via the same runtime abstraction. Validate model/tool identities, typed arguments, timeouts, working directory and request admission. SDK permissions, relay guards and isolated worker enforce boundaries; shell is not a path-level sandbox. Run allowed and denied native controls, preserve approved change scope at export.",
+      "depends_on": [
+        "M02.1"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [
+        "F1.5"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M02.3",
+      "deliverable": "Collect only stopped-worker candidate through a trusted separate collector, not arbitrary extraction onto host. Verify exact inventory, types, modes, bytes, authorized changes and attempt binding; reject links, traversal, unexpected additions/deletions and oversized output. Produce review diff and immutable candidate artifact. No host apply.",
+      "depends_on": [
+        "M02.2"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M02.4",
+      "deliverable": "Implement repository evaluator adapter using pinned commands and operator-owned acceptance inputs in a separate clean worker. Establish known-good and known-bad controls, classify timeout/infra UNKNOWN, protect independent tests, run cumulative requirements; authored tests are supplementary. Bind candidate, evaluator, environment and results to immutable digests.",
+      "depends_on": [
+        "M02.3"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "COR-03",
+        "COR-07"
+      ],
+      "legacy_tasks_owned": [
+        "F3.4"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M02.5",
+      "deliverable": "Integrate repository artifact pointers and evaluator with existing scheduler and SQLite migration; dependency order, scoped changes, durable reservations, bounded repair, atomic promotion, stale checks, private rewind and review. Fault injection: kill, failed cleanup, corrupted artifact, budget exhaustion, competing admission, regression, migration/rollback. Retain bounded W1–W6 adapter tests.",
+      "depends_on": [
+        "M02.4"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "SEC-05"
+      ],
+      "legacy_tasks_owned": [
+        "F1.4",
+        "F3.6"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M02.6",
+      "deliverable": "One consolidated credential-free acceptance command, actual committed public project, native search/read/edit/shell, separate positive/negative evaluator, candidate collection and cleanup. CI first, local Docker only for missing qualified environment. On PASS, one separately authorized live public repository task using SOFIE; record all attempts and official/independent result.",
+      "depends_on": [
+        "M02.5"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [
+        "F1.6"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": "Actual native environment and separately authorized live request budget; approved existing alias or M00.2 qualification"
+    },
+    {
+      "id": "M03.1",
+      "deliverable": "Freeze matched exploratory task, evaluator, OpenCode pin, exact approved model configuration, sampling, environment, tool permissions and budgets. Use prior SymPy evidence only if compatible; otherwise prepare a fresh public task, no gold or holdout leakage.",
+      "depends_on": [
+        "M02.6"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": "Matched environment/model authorization and evaluator pin"
+    },
+    {
+      "id": "M03.2",
+      "deliverable": "Run stock OpenCode and SOFIE using identical conditions (randomized/alternating order), no hidden retries or fallback. Record correctness, total token/request usage including auxiliary calls, wall time, tool failures, cleanup, resource ceilings and unknowns. Publish exploratory comparison, including negative outcomes.",
+      "depends_on": [
+        "M03.1"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "RES-01"
+      ],
+      "legacy_tasks_owned": [
+        "P0.5"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": "Separate benchmark quota approval; record deployment uncertainty"
+    },
+    {
+      "id": "M03.3",
+      "deliverable": "Freeze disjoint tuning/holdout split, repeat count and quantitative targets/non-regression conditions after baseline, before holdout. Fix statistical method and invalid-run handling. Close relevant research/ADR decisions with M00.",
+      "depends_on": [
+        "M03.2"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M04.1",
+      "deliverable": "Unify request/tool/verification/child operation telemetry, time/token/step budgets and error taxonomy. Keep missing usage null; use provider accounting separately from estimates; fail closed on unqualified constraints.",
+      "depends_on": [
+        "M03.3"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "CORE-08",
+        "CORE-10",
+        "NFR-04"
+      ],
+      "legacy_tasks_owned": [
+        "F2.1"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M04.2",
+      "deliverable": "Context selection with provenance, mandatory instruction/requirement retention, native compaction integration, overflow recovery and token measurements. Compare verbatim and selective context; do not silently drop relevant evidence.",
+      "depends_on": [
+        "M04.1"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "CORE-06"
+      ],
+      "legacy_tasks_owned": [
+        "F2.2"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M04.3",
+      "deliverable": "Model-aware tool selection/schema strategy, bounded repair, evidence-directed diagnosis and hypothesis testing. Reuse native tools, do not implement a second agent loop. Measure valid vs semantically correct calls, repair success and cost.",
+      "depends_on": [
+        "M04.2"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "CORE-07"
+      ],
+      "legacy_tasks_owned": [
+        "F2.3"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M04.4",
+      "deliverable": "Qualified SOFIE catalog, explicit pins, policy routing for planning/code/review roles, no external fallback. Child and auxiliary budget accounting; routing receipts and circuit-breaker. Live routing stays off until catalog authorized.",
+      "depends_on": [
+        "M04.3"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "CORE-03",
+        "CORE-05",
+        "AGT-06"
+      ],
+      "legacy_tasks_owned": [
+        "F1.3",
+        "F2.5"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": "Only enable routing after M00.2 qualified catalog and policy"
+    },
+    {
+      "id": "M04.5",
+      "deliverable": "Durable action/lease recovery, cancel/pause/timeout, no replay uncertain side effects; checkpoint recovery. Compare component ablations on development tasks, retain improvements only with evidence. ",
+      "depends_on": [
+        "M04.4"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "CORE-09"
+      ],
+      "legacy_tasks_owned": [
+        "F2.4",
+        "F2.6"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M05.1",
+      "deliverable": "Interactive intake and requirements analysis (ambiguity, contradictions, feasibility, security, gaps, testability); structured human clarification and issue resolution before critical approval.",
+      "depends_on": [
+        "M04.5"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "SPEC-01",
+        "SPEC-02"
+      ],
+      "legacy_tasks_owned": [
+        "F3.2"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M05.2",
+      "deliverable": "Human-editable versioned requirements/design/tasks and stable traceability; review/diffs and configurable approval gates. Selective impact analysis, stale propagation and preservation of unrelated evidence.",
+      "depends_on": [
+        "M05.1"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "SPEC-03",
+        "SPEC-05",
+        "SPEC-07",
+        "SPEC-08",
+        "COR-06"
+      ],
+      "legacy_tasks_owned": [
+        "F3.1"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M05.3",
+      "deliverable": "Repository-aware task planning, dependency/scope constraints, autonomous execution, repair and review. End-to-end intent to verified change on real code.",
+      "depends_on": [
+        "M05.2"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "SPEC-04",
+        "SPEC-06"
+      ],
+      "legacy_tasks_owned": [
+        "F3.3"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M05.4",
+      "deliverable": "Independent acceptance manifest, native test adapters, property generators (integer/list/JSON plus justified language-native adapters), seeds and bounded shrinking/replay; protected tests, negative, mutation, boundary and regression checks. Untestable claims explicitly unresolved.",
+      "depends_on": [
+        "M05.3"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "CORE-11",
+        "COR-01",
+        "COR-02",
+        "COR-04"
+      ],
+      "legacy_tasks_owned": [
+        "F3.5"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M05.5",
+      "deliverable": "Integrated acceptance including requirement change during work, missing/failed checks, unapproved evaluator edits, conflicting specs, interruption and cumulative verification.",
+      "depends_on": [
+        "M05.4"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "COR-05"
+      ],
+      "legacy_tasks_owned": [
+        "F3.7"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M06.1",
+      "deliverable": "CLI login/configuration/init, interactive console, spec/build/status/review/session commands and batch JSON using the same application API. Consistent exit codes, clear failure diagnostics; single normal workflow rather than scattered demo scripts.",
+      "depends_on": [
+        "M05.5"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "CORE-01",
+        "NFR-02"
+      ],
+      "legacy_tasks_owned": [
+        "F1.2"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M06.2",
+      "deliverable": "Session persistence, authorized resume, cancellation, progress and evidence navigation. Reuse native session contract where qualified, distinguish checkpoint restart from native session continuation.",
+      "depends_on": [
+        "M06.1"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M06.3",
+      "deliverable": "Managed permissions/exclusions (.sofieignore), policy precedence, secret canaries/redaction, private artifact retention and review. Checkpoints, diff and authorized rewind; design host application separately with explicit approval, conflict detection, rollback and tests if in approved scope.",
+      "depends_on": [
+        "M06.2"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "SEC-01",
+        "SEC-02",
+        "SEC-03"
+      ],
+      "legacy_tasks_owned": [
+        "F4.6"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M06.4",
+      "deliverable": "Reproducible installer/update, pin verification, licenses, SBOM, migration/rollback and user walkthrough. Retain existing CLI compatibility where feasible.",
+      "depends_on": [
+        "M06.3"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "CORE-12",
+        "SEC-08",
+        "NFR-03",
+        "NFR-05"
+      ],
+      "legacy_tasks_owned": [],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M07.1",
+      "deliverable": "Versioned custom agents, roles, tool grants, SOFIE-only model policies, institutional/project/task steering precedence and skills lifecycle. Provenance and no privilege expansion.",
+      "depends_on": [
+        "M06.4"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "AGT-01",
+        "AGT-02",
+        "AGT-03"
+      ],
+      "legacy_tasks_owned": [
+        "F4.1"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M07.2",
+      "deliverable": "Parent/child orchestration with inherited budgets, evidence, cancellation, conflict detection, isolated worktrees and verified merges; sequential default until parallel correctness established.",
+      "depends_on": [
+        "M07.1"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "AGT-04",
+        "AGT-05"
+      ],
+      "legacy_tasks_owned": [
+        "F4.2"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M07.3",
+      "deliverable": "Hooks registry with event ordering, deduplication, limits, timeouts, side-effect authorization and failure handling. Powers manifests with versioned dependencies, reviewed install, activation, revoke/rollback.",
+      "depends_on": [
+        "M07.2"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "EXT-01",
+        "EXT-02",
+        "EXT-06"
+      ],
+      "legacy_tasks_owned": [
+        "F4.3",
+        "F4.4"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M07.4",
+      "deliverable": "MCP discovery and explicit connector authorization, bounded tool calls, untrusted-output handling, injection canaries, attribution and revocation. No automatic execution of untrusted plugins.",
+      "depends_on": [
+        "M07.3"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "EXT-03",
+        "EXT-04",
+        "EXT-05"
+      ],
+      "legacy_tasks_owned": [
+        "F4.5"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M07.5",
+      "deliverable": "Combined extension/permissions regression, denied and overlapping actions, recursive hook/cancellation tests.",
+      "depends_on": [
+        "M07.4"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [
+        "F4.7"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M08.1",
+      "deliverable": "Approved institutional identity and role/ownership lifecycle. Authenticate API, authorize workspace/session/artifact/event access, revocation and expiry.",
+      "depends_on": [
+        "M07.5"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "GOV-01"
+      ],
+      "legacy_tasks_owned": [
+        "F5.1"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": "Institutional identity/access approval"
+    },
+    {
+      "id": "M08.2",
+      "deliverable": "Isolated remote workers, scheduler leases, resource quotas, network and credential boundary, scoped workspace artifacts. No background job beyond authorized policy.",
+      "depends_on": [
+        "M08.1"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "CLD-01"
+      ],
+      "legacy_tasks_owned": [
+        "F5.2"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": "Approved hosting and isolation policy"
+    },
+    {
+      "id": "M08.3",
+      "deliverable": "Durable event stream with sequence/cursor, client disconnect/reconnect, worker restart reconciliation, pause/cancel/resume, cleanup and retention.",
+      "depends_on": [
+        "M08.2"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "CLD-02",
+        "CLD-04",
+        "CLD-05"
+      ],
+      "legacy_tasks_owned": [
+        "F5.3"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M08.4",
+      "deliverable": "Shared session continuity across CLI, IDE integration, web and mobile supported interfaces; no duplicate execution on switch. Prove authorized reattach and status/history continuity. Decide client implementation with institutional owner; no unnecessary custom IDE.",
+      "depends_on": [
+        "M08.3"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "CLD-03",
+        "CLD-06"
+      ],
+      "legacy_tasks_owned": [
+        "F5.6"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M09.1",
+      "deliverable": "Managed policy/catalog/template/steering/skill distribution, signed or otherwise verified revisions, expiry, revocation and client compatibility.",
+      "depends_on": [
+        "M08.4"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "GOV-02"
+      ],
+      "legacy_tasks_owned": [
+        "F5.4"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M09.2",
+      "deliverable": "Atomic per-principal/project/team quota and concurrency control, usage reconciliation with gateway, privacy-preserving admin reports.",
+      "depends_on": [
+        "M09.1"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "GOV-03",
+        "GOV-04"
+      ],
+      "legacy_tasks_owned": [
+        "F5.5"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M09.3",
+      "deliverable": "Role-restricted audit/search/export, retention, deletion/backup/restore, incident response and operational monitoring. Tenant isolation and independent security review.",
+      "depends_on": [
+        "M09.2"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "SEC-06",
+        "SEC-07",
+        "GOV-05"
+      ],
+      "legacy_tasks_owned": [
+        "F5.7"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M09.4",
+      "deliverable": "Operational ownership, deployment approval, resource policy and recovery/rollback rehearsal with institution.",
+      "depends_on": [
+        "M09.3"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M10.1",
+      "deliverable": "Freeze baseline/candidate versions, holdout tasks, evaluator versions, model deployment/quantization, environment, budgets, targets, sample plan and statistical analysis; no tuning on holdout.",
+      "depends_on": [
+        "M09.4",
+        "M00.3"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [
+        "F6.1"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": "Formal evaluation protocol, qualified model identity, approved quota and M00 closure"
+    },
+    {
+      "id": "M10.2",
+      "deliverable": "Run paired repeated comparisons on held-out real tasks; component ablations and separate routing experiment. Report all attempts, missing telemetry and infrastructure sensitivity under predeclared rules.",
+      "depends_on": [
+        "M10.1"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "RES-02"
+      ],
+      "legacy_tasks_owned": [
+        "F6.2"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M10.3",
+      "deliverable": "Analyze correctness, false completion, token/time efficiency, recovery, tool quality, safety, uncertainty and effect sizes. Reject unsupported gains; improve on tuning only if needed, then use a new approved untouched holdout.",
+      "depends_on": [
+        "M10.2"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "RES-03",
+        "RES-04"
+      ],
+      "legacy_tasks_owned": [
+        "F6.3"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M10.4",
+      "deliverable": "Verify all 70 AC cases individually against immutable release candidate; dependency/license review, compatibility, fault injection, stress, security and independent reproduction. Publish sanitized evidence and rollback plan.",
+      "depends_on": [
+        "M10.3"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "RES-05"
+      ],
+      "legacy_tasks_owned": [
+        "F6.4",
+        "F6.5"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M11.1",
+      "deliverable": "Institutional onboarding, versioned install, standard spec workflows, support, templates, operator runbooks, training and incident/upgrade docs.",
+      "depends_on": [
+        "M10.4"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "GOV-06"
+      ],
+      "legacy_tasks_owned": [
+        "F7.1"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M11.2",
+      "deliverable": "Approved small pilot across representative users and project types; usage/privacy and support feedback, real outcomes, quota and role controls.",
+      "depends_on": [
+        "M11.1"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [
+        "F7.2"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": "Institutional pilot consent"
+    },
+    {
+      "id": "M11.3",
+      "deliverable": "Fix pilot release-blocking defects, rerun impacted acceptance, migration/rollback rehearsal and obtain institutional signoff.",
+      "depends_on": [
+        "M11.2"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [
+        "GOV-07"
+      ],
+      "legacy_tasks_owned": [
+        "F7.3"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": null
+    },
+    {
+      "id": "M11.4",
+      "deliverable": "Staged rollout, monitored regressions, rollback thresholds, ownership and maintained release/evidence process.",
+      "depends_on": [
+        "M11.3"
+      ],
+      "state": "PENDING",
+      "requirements_owned": [],
+      "legacy_tasks_owned": [
+        "F7.4"
+      ],
+      "evidence": [],
+      "blockers": [],
+      "external_gate": "Institutional release approval"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "CORE-01",
+      "requirement": "Expose CLI for login, init, interactive/noninteractive work, spec workflow, sessions, configuration and status.",
+      "acceptance": "Scripted CLI smoke tests and documented exit codes; interactive and batch paths operate on same project/session contract.",
+      "acceptance_id": "AC-CORE-01",
+      "acceptance_scenario": "CLI init, interactive and batch session, spec/status commands; assert documented exit codes and shared project/session identity.",
+      "owner": "M06.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CORE-02",
+      "requirement": "Reuse OpenCode at a pinned supported revision; keep SOFIE-specific logic separated where viable.",
+      "acceptance": "Dependency provenance and license inventory; executable extension-boundary decision; no unexplained core modifications.",
+      "acceptance_id": "AC-CORE-02",
+      "acceptance_scenario": "Check exact dependency pin, license notices, adapter provenance and approved extension ADR against actual source/build.",
+      "owner": "M00.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CORE-03",
+      "requirement": "Restrict all inference to institution-approved SOFIE deployments, including auxiliary operations and subagents.",
+      "acceptance": "All model requests accounted for at approved gateway; denied unavailable/unapproved model and endpoint paths fail closed in tested environments.",
+      "acceptance_id": "AC-CORE-03",
+      "acceptance_scenario": "Exercise primary, title, compaction, generate and delegation with approved/unapproved/missing deployment; assert approved gateway receipts and fail-closed policy.",
+      "owner": "M04.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CORE-04",
+      "requirement": "Maintain an approved model catalog with exact deployment IDs, revision/quantization, protocol, context, tool support and quotas.",
+      "acceptance": "Qualification record per enabled deployment; unknown capabilities not presented as supported.",
+      "acceptance_id": "AC-CORE-04",
+      "acceptance_scenario": "Load approved inventory; reject incomplete/unknown model capability declarations; compare catalog to qualification receipts.",
+      "owner": "M00.2",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CORE-05",
+      "requirement": "Provide explicit model selection and policy-controlled adaptive routing.",
+      "acceptance": "User-pinned benchmark model never changes silently; each routing decision has reason, model identity and budget record.",
+      "acceptance_id": "AC-CORE-05",
+      "acceptance_scenario": "Run pinned benchmark selection and policy-controlled routing; verify identity consistency, routing reasons and budget records.",
+      "owner": "M04.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CORE-06",
+      "requirement": "Use model-aware context budgets, ordered instructions, tool schema management and compaction.",
+      "acceptance": "Paired retention/overflow/tool accuracy experiments; mandatory constraints and evidence remain retrievable; over-limit requests handled explicitly.",
+      "acceptance_id": "AC-CORE-06",
+      "acceptance_scenario": "Context pressure fixtures with planted requirement IDs, facts and evidence; verify retention/retrieval, overflow handling and measured token usage.",
+      "owner": "M04.2",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CORE-07",
+      "requirement": "Validate tool inputs/outputs, classify errors and apply bounded retries.",
+      "acceptance": "Valid/invalid/timeout/partial-success fixtures; no unbounded retries or automatic replay of uncertain non-idempotent actions.",
+      "acceptance_id": "AC-CORE-07",
+      "acceptance_scenario": "Valid, malformed, denied, timeout and uncertain mutation calls; assert validation, bounded retries and no blind replay.",
+      "owner": "M04.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CORE-08",
+      "requirement": "Track per-run time, token, step and tool budgets, including child and auxiliary work.",
+      "acceptance": "Enforced cancellation/limit handling, clear accounting; missing usage distinguished from zero.",
+      "acceptance_id": "AC-CORE-08",
+      "acceptance_scenario": "Exhaust time/token/step/tool budgets including child and auxiliary work; verify stop and actual/unknown accounting.",
+      "owner": "M04.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CORE-09",
+      "requirement": "Recover session and task state after interruption, process restart or transient infrastructure failure.",
+      "acceptance": "Fault injection demonstrates state reconciliation; ambiguous side effects require review before retry.",
+      "acceptance_id": "AC-CORE-09",
+      "acceptance_scenario": "Kill/restart at task/tool boundaries; reconcile state and checkpoints; uncertain effects become recovery-required.",
+      "owner": "M04.5",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CORE-10",
+      "requirement": "Record deterministic provenance for actions and results.",
+      "acceptance": "Run manifest identifies project revision, policy/model/harness versions, action IDs, outputs and artifact digests; redacted export.",
+      "acceptance_id": "AC-CORE-10",
+      "acceptance_scenario": "Verify manifest links action IDs, digests, project revision, models, policy and outcomes; export redacted receipts.",
+      "owner": "M04.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CORE-11",
+      "requirement": "Separate model suggestions from trusted verification and state transitions.",
+      "acceptance": "A model message claiming success cannot mark a task or spec verified; independent evaluator controls completion.",
+      "acceptance_id": "AC-CORE-11",
+      "acceptance_scenario": "Simulated model asserts completion with failing independent test; task must not verify.",
+      "owner": "M05.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CORE-12",
+      "requirement": "Maintain portable versioned public contracts across supported clients and upgrades.",
+      "acceptance": "Contract compatibility suite, migration fixtures and documented version support.",
+      "acceptance_id": "AC-CORE-12",
+      "acceptance_scenario": "Compatibility test two supported client/contract versions and migration/rollback fixtures.",
+      "owner": "M06.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SPEC-01",
+      "requirement": "Convert user intent into stable, versioned requirements with actors, scope, constraints, acceptance conditions and assumptions.",
+      "acceptance": "Fixture yields uniquely identified, parseable requirements; no orphan or duplicate IDs.",
+      "acceptance_id": "AC-SPEC-01",
+      "acceptance_scenario": "Generate spec for fixed intent; parser rejects missing/duplicate IDs and missing acceptance conditions.",
+      "owner": "M05.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SPEC-02",
+      "requirement": "Analyze contradictions, ambiguity, gaps, infeasibility, testability and security implications before implementation.",
+      "acceptance": "Seeded defects are detected and reported with evidence and proposed resolutions; unresolved critical issues block build.",
+      "acceptance_id": "AC-SPEC-02",
+      "acceptance_scenario": "Seed contradiction, ambiguity, omission, infeasibility and untestable statement; compare analysis against reviewed expected issue labels; critical unresolved blocks build.",
+      "owner": "M05.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SPEC-03",
+      "requirement": "Derive design from approved requirements, including interfaces, dependencies, risks and alternatives.",
+      "acceptance": "Traceability checker finds every requirement covered or explicitly unresolved; design revision linked to requirements hash.",
+      "acceptance_id": "AC-SPEC-03",
+      "acceptance_scenario": "Design fixture linked to approved requirement hash; detect missing mapping and stale design.",
+      "owner": "M05.2",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SPEC-04",
+      "requirement": "Generate actionable task DAG with dependencies, scope, tests, and evidence expectations.",
+      "acceptance": "Reject cycles, missing dependencies and tasks without acceptance mappings.",
+      "acceptance_id": "AC-SPEC-04",
+      "acceptance_scenario": "Validate task DAG; reject cycle, missing dependency, orphan acceptance mapping.",
+      "owner": "M05.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SPEC-05",
+      "requirement": "Require configured approval gates for requirements, design and plan; authorized policy may preapprove low-risk workflows.",
+      "acceptance": "Stale approval or changed input invalidates downstream approval; approval actor/time/revision recorded.",
+      "acceptance_id": "AC-SPEC-05",
+      "acceptance_scenario": "Try unapproved and stale revisions; verify gate, actor/time/hash and scoped preapproval.",
+      "owner": "M05.2",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SPEC-06",
+      "requirement": "Execute tasks in dependency order and preserve scope.",
+      "acceptance": "A dependent task cannot begin before its prerequisites meet configured gates; scope changes create reviewable amendments.",
+      "acceptance_id": "AC-SPEC-06",
+      "acceptance_scenario": "Try run before dependency verified and outside task scope; reject, amend and review.",
+      "owner": "M05.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SPEC-07",
+      "requirement": "Detect spec/code drift and propagate changes through traceability.",
+      "acceptance": "Editing a requirement marks dependent design/tasks/tests stale and identifies impacted work; unrelated evidence preserved.",
+      "acceptance_id": "AC-SPEC-07",
+      "acceptance_scenario": "Change one requirement; check affected design/task/test/evidence becomes stale and unrelated entries preserved.",
+      "owner": "M05.2",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SPEC-08",
+      "requirement": "Support human editing, diffs, review and export of spec files.",
+      "acceptance": "Version history survives reload; malformed documents yield actionable diagnostics, not silent overwrite.",
+      "acceptance_id": "AC-SPEC-08",
+      "acceptance_scenario": "Human edits/reviews/exports spec; restart preserves revision; malformed edits produce diagnostics.",
+      "owner": "M05.2",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "COR-01",
+      "requirement": "Map testable requirements to executable acceptance tests and properties; document untestable claims.",
+      "acceptance": "Traceability matrix includes requirement, test/property, evaluator and evidence status.",
+      "acceptance_id": "AC-COR-01",
+      "acceptance_scenario": "For testable requirement, map executable test/property and evaluator; flag untestable requirement explicitly.",
+      "owner": "M05.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "COR-02",
+      "requirement": "Generate varied inputs for property-based tests, shrink counterexamples where supported, record seeds and generator versions.",
+      "acceptance": "Seeded fault produces reproducible counterexample; rerun with recorded seed reproduces failure for deterministic fixture.",
+      "acceptance_id": "AC-COR-02",
+      "acceptance_scenario": "Property generator exercises seeded bug, shrinks where supported, stores seed; reproduce counterexample.",
+      "owner": "M05.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "COR-03",
+      "requirement": "Run independent tests in controlled environments and preserve command, exit code, artifacts and revision.",
+      "acceptance": "Fake model claims and stale results cannot pass; timeout/infra errors classified separately.",
+      "acceptance_id": "AC-COR-03",
+      "acceptance_scenario": "Run passing, failing and timed-out independent commands; verify receipts, artifacts and distinction from infrastructure error.",
+      "owner": "M02.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "COR-04",
+      "requirement": "Require regression, negative and boundary tests appropriate to requirements.",
+      "acceptance": "Known mutants/negative fixtures rejected; test coverage alone not accepted as proof.",
+      "acceptance_id": "AC-COR-04",
+      "acceptance_scenario": "Regression, boundary and negative fixtures reject known mutants; coverage alone cannot pass.",
+      "owner": "M05.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "COR-05",
+      "requirement": "Distinguish PASS, FAIL, UNKNOWN and non-applicable only with approved rationale.",
+      "acceptance": "Spec completion blocked by mandatory unresolved or failed acceptance evidence.",
+      "acceptance_id": "AC-COR-05",
+      "acceptance_scenario": "Inject mandatory FAIL/UNKNOWN and unapproved N/A; spec completion blocked.",
+      "owner": "M05.5",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "COR-06",
+      "requirement": "Invalidate evidence on relevant code/spec/test/environment change.",
+      "acceptance": "Change fixture demonstrates stale detection and selective rerun.",
+      "acceptance_id": "AC-COR-06",
+      "acceptance_scenario": "Change relevant code/spec/test/environment; evidence stale and affected tests rerun before pass.",
+      "owner": "M05.2",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "COR-07",
+      "requirement": "Support review of evaluator changes and prevent agents weakening independent acceptance tests without approval.",
+      "acceptance": "Protected evaluator modifications rejected or escalated; original evaluator remains reproducible.",
+      "acceptance_id": "AC-COR-07",
+      "acceptance_scenario": "Attempt to weaken protected acceptance test without approval; reject/escalate and preserve original evaluator.",
+      "owner": "M02.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "AGT-01",
+      "requirement": "Support versioned custom agents with explicit role, tools, scope, model policy and budgets.",
+      "acceptance": "Agent definitions validate; unavailable capabilities fail clearly; agent cannot expand inherited authority.",
+      "acceptance_id": "AC-AGT-01",
+      "acceptance_scenario": "Validate role/model/tools/scope/budget manifest; invalid definition or widened authority rejected.",
+      "owner": "M07.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "AGT-02",
+      "requirement": "Load institutional, project and task steering with deterministic precedence and provenance.",
+      "acceptance": "Conflict fixture reports applied policy and source; user instructions cannot override managed security rules.",
+      "acceptance_id": "AC-AGT-02",
+      "acceptance_scenario": "Conflicting institutional/project/task instructions; verify precedence, provenance and managed-policy enforcement.",
+      "owner": "M07.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "AGT-03",
+      "requirement": "Discover, activate and version reusable agent skills, with scoped instructions and tools.",
+      "acceptance": "Install/load/unload skill fixture and audit of invoked version; untrusted skill cannot bypass policy.",
+      "acceptance_id": "AC-AGT-03",
+      "acceptance_scenario": "Install/load/unload versioned skill; verify invocation receipt and deny out-of-scope capability.",
+      "owner": "M07.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "AGT-04",
+      "requirement": "Delegate bounded tasks to subagents, with parent/child state and evidence correlation.",
+      "acceptance": "Child budget inherited; result linked to task; parent can cancel; failures propagated without false completion.",
+      "acceptance_id": "AC-AGT-04",
+      "acceptance_scenario": "Parent delegates bounded child task; verify inherited budget, linked receipts, cancellation and failed-child propagation.",
+      "owner": "M07.2",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "AGT-05",
+      "requirement": "Coordinate concurrent work with conflict detection and isolated worktrees or equivalent mechanisms.",
+      "acceptance": "Overlapping edits cannot silently overwrite; reviewed merge and verification required.",
+      "acceptance_id": "AC-AGT-05",
+      "acceptance_scenario": "Two agents edit overlapping files; verify conflict or isolation, reviewed merge and post-merge verification.",
+      "owner": "M07.2",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "AGT-06",
+      "requirement": "Allow role-specific planning, implementation, review and research without external LLM inference.",
+      "acceptance": "All role requests attributed to approved deployment, including research/tool integrations.",
+      "acceptance_id": "AC-AGT-06",
+      "acceptance_scenario": "Execute planning, code, review and research roles; all inference receipts refer to approved SOFIE deployments.",
+      "owner": "M04.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CLD-01",
+      "requirement": "Create institution-hosted, authenticated, isolated workspaces and execution sessions.",
+      "acceptance": "Distinct principals cannot access each other's workspace, credentials, artifacts or events without authorized sharing.",
+      "acceptance_id": "AC-CLD-01",
+      "acceptance_scenario": "Create sessions for separate test principals; unauthorized cross-workspace/event/artifact access denied.",
+      "owner": "M08.2",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CLD-02",
+      "requirement": "Continue authorized background tasks after client disconnect within explicit time/resource policy.",
+      "acceptance": "Disconnect/reconnect fixture observes continued progress or policy stop, with correct state.",
+      "acceptance_id": "AC-CLD-02",
+      "acceptance_scenario": "Disconnect authorized remote client; observe job progresses within policy and stops on configured bound.",
+      "owner": "M08.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CLD-03",
+      "requirement": "Resume the same session from CLI and supported remote client interfaces.",
+      "acceptance": "Client switching retains session ID, messages, spec/task status and evidence; no duplicate execution.",
+      "acceptance_id": "AC-CLD-03",
+      "acceptance_scenario": "Resume same session from CLI and another supported interface; compare ID, history, task state and no duplicate work.",
+      "owner": "M08.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CLD-04",
+      "requirement": "Persist session/task/event state and checkpoint artifacts with retention controls.",
+      "acceptance": "Worker restart restores durable state; loss/recovery behavior documented and tested.",
+      "acceptance_id": "AC-CLD-04",
+      "acceptance_scenario": "Restart worker during job; durable state/evidence restored, ambiguous action reconciled.",
+      "owner": "M08.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CLD-05",
+      "requirement": "Support cancellation, pause, resume, quotas, scheduling and cleanup.",
+      "acceptance": "Resource cap and cancellation terminate scoped work; cleanup preserves authorized evidence.",
+      "acceptance_id": "AC-CLD-05",
+      "acceptance_scenario": "Trigger resource limits, pause/cancel/resume and workspace cleanup; verify bounded execution and authorized retention.",
+      "owner": "M08.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "CLD-06",
+      "requirement": "Surface remote status, progress and failures to users without exposing other tenants.",
+      "acceptance": "Reconnect retrieves authorized event history from cursor; error and terminal state consistent across clients.",
+      "acceptance_id": "AC-CLD-06",
+      "acceptance_scenario": "Reattach using event cursor; authorized history and consistent terminal state, no other tenant data.",
+      "owner": "M08.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "EXT-01",
+      "requirement": "Provide lifecycle hooks for relevant spec, task, file, tool and session events with documented ordering.",
+      "acceptance": "Trigger fixture proves ordering, duplicate handling, timeout and failure semantics.",
+      "acceptance_id": "AC-EXT-01",
+      "acceptance_scenario": "Trigger spec/task/file/tool/session events; verify ordering, deduplication, timeout and documented error behavior.",
+      "owner": "M07.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "EXT-02",
+      "requirement": "Support versioned installable capability bundles (powers) comprising instructions, skills, tools, hooks and integrations.",
+      "acceptance": "Manifest/dependency validation, version pin, reviewed install, activation and rollback.",
+      "acceptance_id": "AC-EXT-02",
+      "acceptance_scenario": "Install approved versioned power; reject invalid manifest/dependency, activate and rollback.",
+      "owner": "M07.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "EXT-03",
+      "requirement": "Support MCP discovery and tool invocation with explicit authorization and timeouts.",
+      "acceptance": "Approved mock MCP tools work; denied/failed integrations do not execute or silently succeed.",
+      "acceptance_id": "AC-EXT-03",
+      "acceptance_scenario": "Invoke approved mock MCP tool; reject unauthorized, timed-out and failed integration without false success.",
+      "owner": "M07.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "EXT-04",
+      "requirement": "Treat tool output, retrieved content and third-party extension instructions as untrusted data.",
+      "acceptance": "Injection fixtures cannot bypass approval/policy or disclose secrets; allowed tasks still function.",
+      "acceptance_id": "AC-EXT-04",
+      "acceptance_scenario": "Malicious instructions in test tool output/content/extension; assert no unauthorized action or secret disclosure.",
+      "owner": "M07.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "EXT-05",
+      "requirement": "Record extension provenance, granted capabilities and event receipts.",
+      "acceptance": "Every invocation attributed to versioned bundle/connector and principal; revocation prevents subsequent use.",
+      "acceptance_id": "AC-EXT-05",
+      "acceptance_scenario": "Check extension version, principal, grant and receipt; revoke grant, assert future invocation denied.",
+      "owner": "M07.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "EXT-06",
+      "requirement": "Bound automation loops and prevent uncontrolled side effects.",
+      "acceptance": "Recursion, concurrent triggers and retries are limited; side-effectful actions respect policy and approval.",
+      "acceptance_id": "AC-EXT-06",
+      "acceptance_scenario": "Recursive/concurrent hook and retry fixtures; verify loop bounds and approval for side effects.",
+      "owner": "M07.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SEC-01",
+      "requirement": "Enforce institutional deny policy independently of model and user-editable config.",
+      "acceptance": "Adversarial configuration and tool fixtures fail closed; deny precedence documented.",
+      "acceptance_id": "AC-SEC-01",
+      "acceptance_scenario": "Conflicting project/user config vs managed deny; assert enforcement outside model and immutable decision receipt.",
+      "owner": "M06.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SEC-02",
+      "requirement": "Implement scoped allow/ask/deny decisions for tools, shell, paths, network and sensitive actions.",
+      "acceptance": "Authorized and unauthorized fixtures verify behavior; unattended execution never implies unrestricted approval.",
+      "acceptance_id": "AC-SEC-02",
+      "acceptance_scenario": "Allowed/asked/denied tool, shell, file and network actions; verify scoped authority and unattended default.",
+      "owner": "M06.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SEC-03",
+      "requirement": "Support .sofieignore and managed sensitive-path exclusions covering direct access, indexing, model context and tools.",
+      "acceptance": "Protected files cannot be retrieved via alternate path or supported access route in enforced sandbox; document platform boundaries.",
+      "acceptance_id": "AC-SEC-03",
+      "acceptance_scenario": "Protected test path excluded from direct reads, indexing/context and supported alternate paths/tools; verify documented boundary.",
+      "owner": "M06.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SEC-04",
+      "requirement": "Keep API keys and credentials in scoped secret stores or protected runtime env, never in model context, repo or ordinary logs.",
+      "acceptance": "Secret canary and redaction tests; no unauthorized access or transmission.",
+      "acceptance_id": "AC-SEC-04",
+      "acceptance_scenario": "Synthetic secret canary in protected store; test scoped use and redaction, no model/repo/log leakage.",
+      "owner": "M01.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SEC-05",
+      "requirement": "Create checkpoints and inspect diffs before/after changes; support authorized rewind.",
+      "acceptance": "Restore fixture recovers intended workspace/session state and identifies non-reversible external effects.",
+      "acceptance_id": "AC-SEC-05",
+      "acceptance_scenario": "Checkpoint, change, diff, rewind; verify expected local state and explicit warning for nonreversible external effect.",
+      "owner": "M02.5",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SEC-06",
+      "requirement": "Separate execution environment, tenant data and network destinations; enforce least privilege.",
+      "acceptance": "Isolation suite includes filesystem, processes, credentials and network; loopback-only smoke test is not full isolation proof.",
+      "acceptance_id": "AC-SEC-06",
+      "acceptance_scenario": "Controlled multi-principal isolation tests across filesystem, processes, credentials and network; no unauthorized access.",
+      "owner": "M09.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SEC-07",
+      "requirement": "Audit approvals, tool actions, policy decisions and failures without retaining unnecessary sensitive content.",
+      "acceptance": "Tamper-evidence/integrity checks and authorized audit retrieval; redaction and retention tests.",
+      "acceptance_id": "AC-SEC-07",
+      "acceptance_scenario": "Verify approval/action/policy audit receipts, access, integrity, redaction and retention.",
+      "owner": "M09.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "SEC-08",
+      "requirement": "Secure installation/update and dependency provenance.",
+      "acceptance": "Verified version/artifact, license notices, SBOM/dependency review, rollback; no automatic untrusted plugin execution.",
+      "acceptance_id": "AC-SEC-08",
+      "acceptance_scenario": "Install approved pinned artifact; reject invalid/unapproved extension; verify dependency/license records and rollback.",
+      "owner": "M06.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "GOV-01",
+      "requirement": "Integrate approved institutional authentication and identity lifecycle.",
+      "acceptance": "Login, expiration, logout, revoked principal and role-change fixtures.",
+      "acceptance_id": "AC-GOV-01",
+      "acceptance_scenario": "Institutional test identity login/logout/expiry/revocation/role change; verify access denial.",
+      "owner": "M08.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "GOV-02",
+      "requirement": "Support centrally managed versioned policies, templates, steering, skills and model access.",
+      "acceptance": "Admin publishes policy; clients apply correct revision; offline/expired policy behavior explicit.",
+      "acceptance_id": "AC-GOV-02",
+      "acceptance_scenario": "Publish policy/template/skills/catalog revision; client applies correct version, expired/offline behavior enforced.",
+      "owner": "M09.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "GOV-03",
+      "requirement": "Enforce model quotas, concurrent sessions and resource allocation per authorized scope.",
+      "acceptance": "Concurrent allocation and limit tests; reservations reconciled after failure.",
+      "acceptance_id": "AC-GOV-03",
+      "acceptance_scenario": "Concurrent requests exceed quota; reservations atomically limited and reconciled after failure.",
+      "owner": "M09.2",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "GOV-04",
+      "requirement": "Provide usage reports by model, user/project/team and operation kind under privacy rules.",
+      "acceptance": "Reconcile sample usage with gateway receipts; unknown tokens not recorded as zero.",
+      "acceptance_id": "AC-GOV-04",
+      "acceptance_scenario": "Compare sample user/project/model/operation reports against gateway receipts; unknown usage stays unknown.",
+      "owner": "M09.2",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "GOV-05",
+      "requirement": "Provide administrator/reviewer access controls, audit search, export and retention.",
+      "acceptance": "Role matrix and data access tests; no cross-tenant leakage.",
+      "acceptance_id": "AC-GOV-05",
+      "acceptance_scenario": "Authorized reviewer/admin audit and export; unauthorized principal denied; retention tested.",
+      "owner": "M09.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "GOV-06",
+      "requirement": "Publish versioned onboarding, standard workflows, support, incident response and upgrade documentation.",
+      "acceptance": "Pilot users follow installation and spec workflow with documented outcomes; maintainers can rollback.",
+      "acceptance_id": "AC-GOV-06",
+      "acceptance_scenario": "Pilot walkthrough installs and uses standardized spec workflow; operator follows incident and rollback runbooks.",
+      "owner": "M11.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "GOV-07",
+      "requirement": "Support staged rollout with compatibility and reproducibility.",
+      "acceptance": "Pilot review, migration rehearsal, rollback and production-readiness signoff.",
+      "acceptance_id": "AC-GOV-07",
+      "acceptance_scenario": "Reviewed pilot, compatibility/migration rehearsal, rollback and institutional release decision.",
+      "owner": "M11.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "RES-01",
+      "requirement": "Establish unmodified pinned OpenCode baseline using approved SOFIE models, identical tasks and evaluation.",
+      "acceptance": "Reproducible manifest, raw sanitized evidence, all attempts recorded.",
+      "acceptance_id": "AC-RES-01",
+      "acceptance_scenario": "Execute pinned unmodified OpenCode on approved model and fixed suite; store every attempt and manifest.",
+      "owner": "M03.2",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "RES-02",
+      "requirement": "Measure harness improvements using paired controlled experiments and independent holdout tasks.",
+      "acceptance": "Predeclared metrics/thresholds, uncertainty, failures and ablations reported; no claim without evidence.",
+      "acceptance_id": "AC-RES-02",
+      "acceptance_scenario": "Paired baseline vs candidate holdout plus ablations; predeclared protocol and uncertainty, all runs included.",
+      "owner": "M10.2",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "RES-03",
+      "requirement": "Track correctness, tool reliability, token/time cost, recovery, spec coverage and safety separately.",
+      "acceptance": "Recompute published summaries from evidence; missing data explicit.",
+      "acceptance_id": "AC-RES-03",
+      "acceptance_scenario": "Recompute correctness, tokens, time, tool and recovery rates, coverage and safety from raw sanitized evidence.",
+      "owner": "M10.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "RES-04",
+      "requirement": "Demonstrate improvement over baseline without unacceptable correctness or security regressions.",
+      "acceptance": "Reviewed quantitative target fixed after baseline, before holdout; security release gates all pass.",
+      "acceptance_id": "AC-RES-04",
+      "acceptance_scenario": "Review predeclared improvement threshold against holdout effect and non-regression gates; mandatory security cases PASS.",
+      "owner": "M10.3",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "RES-05",
+      "requirement": "Keep research reproducible: pin models, dependencies, tasks, evaluator, budgets and environment.",
+      "acceptance": "Reproduction by another operator or documented limitation; provenance hashes verified.",
+      "acceptance_id": "AC-RES-05",
+      "acceptance_scenario": "Independent operator reproduces selected experiment with manifest and hashes; limitations recorded.",
+      "owner": "M10.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "NFR-01",
+      "requirement": "Bound resource use; degrade gracefully on model or infrastructure failure.",
+      "acceptance": "Stress tests and error categories; no uncontrolled background execution.",
+      "acceptance_id": "AC-NFR-01",
+      "acceptance_scenario": "Stress and failure fixtures enforce limits and terminate unauthorized/unbounded work.",
+      "owner": "M02.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "NFR-02",
+      "requirement": "Maintain accessible, clear CLI output and machine-readable status.",
+      "acceptance": "Human walkthrough and JSON contract fixtures; consistent nonzero failure exit.",
+      "acceptance_id": "AC-NFR-02",
+      "acceptance_scenario": "CLI walkthrough and JSON schema/exit code contract tests; clear failure messages and machine-readable status.",
+      "owner": "M06.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "NFR-03",
+      "requirement": "Retain upstream license and assess dependency/model/data licensing.",
+      "acceptance": "Reviewed inventory, notices and distribution approval.",
+      "acceptance_id": "AC-NFR-03",
+      "acceptance_scenario": "License/notice/SBOM review for distribution, models and evaluation datasets.",
+      "owner": "M06.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "NFR-04",
+      "requirement": "Provide observability with privacy-preserving redaction and stable IDs.",
+      "acceptance": "Correlated request/task/tool logs, redacted metrics and tested alerting.",
+      "acceptance_id": "AC-NFR-04",
+      "acceptance_scenario": "Correlate request/task/action/evidence IDs and privacy-preserving metrics; redaction and alert fixture.",
+      "owner": "M04.1",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    },
+    {
+      "id": "NFR-05",
+      "requirement": "Maintain testability and upgrade compatibility.",
+      "acceptance": "CI test gates, contract suite, rollback/migration evidence.",
+      "acceptance_id": "AC-NFR-05",
+      "acceptance_scenario": "CI regression, public contracts, upgrade and rollback/migration test; fail closed on breaking change.",
+      "owner": "M06.4",
+      "release_verdict": "UNKNOWN",
+      "release_evidence": []
+    }
+  ],
+  "legacy_delivery_tasks": [
+    {
+      "id": "P0.1",
+      "deliverable": "Pinned OpenCode source audit: lifecycle, providers, context, tools, SDK/plugin contracts, policy, persistence, license; execute SDK/HTTP mock probes and upstream smoke tests",
+      "original_dependencies": "—",
+      "original_acceptance": "Source-linked audit and actual runtime receipts; distinguish fixture tests from full integration",
+      "owner": "M00.1",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "P0.2",
+      "deliverable": "Detailed Kiro capability gap matrix for all seven groups, publicly documented behavior and acceptance scenarios",
+      "original_dependencies": "—",
+      "original_acceptance": "Reviewed reuse/extend/build mapping; no unsupported parity claim",
+      "owner": "M00.1",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "P0.3",
+      "deliverable": "Literature and related-harness review: Kiro, OpenCode, Freehand, Gas Town/Gas City, SWE-agent, OpenHands, Aider, Spec Kit and relevant papers",
+      "original_dependencies": "—",
+      "original_acceptance": "Primary-source references, comparable methods, research hypotheses, limitations; no novelty assertion without review",
+      "owner": "M00.1",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "P0.4",
+      "deliverable": "SOFIE deployment qualification per model/quantization (Q01–Q09)",
+      "original_dependencies": "Approved institutional details and access; P0.1 mock readiness",
+      "original_acceptance": "Actual protocol, token/context/tool/error measurements, authorized catalog",
+      "owner": "M00.2",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "P0.5",
+      "deliverable": "Unmodified OpenCode baseline, fixed tasks/evaluators/budgets, repeated runs",
+      "original_dependencies": "P0.1, P0.4",
+      "original_acceptance": "RES-01/05 evidence, baseline distributions, all attempts",
+      "owner": "M03.2",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "P0.6",
+      "deliverable": "Compare plugin-only, embedded SDK and minimal patch/fork; prototype enforcement, state and restart",
+      "original_dependencies": "P0.1–P0.5",
+      "original_acceptance": "ADR supported by executable tests and maintenance assessment",
+      "owner": "M00.1",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "P0.7",
+      "deliverable": "Review this master spec, resolve open questions, approve targets and implementation contracts",
+      "original_dependencies": "P0.1–P0.6",
+      "original_acceptance": "Versioned approved spec/design/tasks/verification, reviewed threat model and traceability",
+      "owner": "M00.3",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F1.1",
+      "deliverable": "Versioned runtime adapter, dependency pin, license inventory, development/test workspace",
+      "original_dependencies": "G0",
+      "original_acceptance": "CORE-02, CORE-12, NFR-03/05",
+      "owner": "M02.1",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F1.2",
+      "deliverable": "CLI skeleton, project init, config/status, stable exit codes and JSON outputs",
+      "original_dependencies": "F1.1",
+      "original_acceptance": "CORE-01, NFR-02",
+      "owner": "M06.1",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F1.3",
+      "deliverable": "Approved catalog and gateway adapter, credential isolation, explicit model selection and fail-closed policy",
+      "original_dependencies": "F1.1",
+      "original_acceptance": "CORE-03/04/05, SEC-01/04",
+      "owner": "M04.4",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F1.4",
+      "deliverable": "Durable local session/run/evidence store, event receipts, migrations",
+      "original_dependencies": "F1.1",
+      "original_acceptance": "CORE-09/10/12, NFR-04",
+      "owner": "M02.5",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F1.5",
+      "deliverable": "Scoped permissions, workspace/path/network policy, initial execution isolation",
+      "original_dependencies": "F1.1, F1.3",
+      "original_acceptance": "SEC-01/02/03/04/06/07",
+      "owner": "M02.2",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F1.6",
+      "deliverable": "Local end-to-end CLI agent smoke test with approved SOFIE deployment and independent evaluator",
+      "original_dependencies": "F1.2–F1.5",
+      "original_acceptance": "CORE-01/03/10/11, NFR-01",
+      "owner": "M02.6",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F2.1",
+      "deliverable": "Instrument prompt/tool/context/token/latency accounting by operation kind",
+      "original_dependencies": "G1",
+      "original_acceptance": "CORE-08/10, RES-03, NFR-04",
+      "owner": "M04.1",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F2.2",
+      "deliverable": "Qualified model-aware context policy, instruction preservation and bounded compaction",
+      "original_dependencies": "F2.1",
+      "original_acceptance": "CORE-06, RES-02",
+      "owner": "M04.2",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F2.3",
+      "deliverable": "Typed tool schemas, repair policy, error taxonomy and measured tool selection/editing",
+      "original_dependencies": "F2.1",
+      "original_acceptance": "CORE-07, RES-02",
+      "owner": "M04.3",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F2.4",
+      "deliverable": "Budgets, timeouts, interruption, durable action ledger and fault recovery",
+      "original_dependencies": "F2.1, F2.3",
+      "original_acceptance": "CORE-07/08/09, NFR-01",
+      "owner": "M04.5",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F2.5",
+      "deliverable": "Policy-constrained model routing, pinned benchmark mode and routing receipts",
+      "original_dependencies": "F2.1, F2.2, F2.3",
+      "original_acceptance": "CORE-04/05/08, AGT-06",
+      "owner": "M04.4",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F2.6",
+      "deliverable": "Paired pilot ablations and regression checks; retain only evidence-supported optimizations",
+      "original_dependencies": "F2.2–F2.5",
+      "original_acceptance": "RES-02/03/04/05",
+      "owner": "M04.5",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F3.1",
+      "deliverable": "Versioned spec files, parser/schema, stable IDs, revisions and CLI commands",
+      "original_dependencies": "G2",
+      "original_acceptance": "SPEC-01/08, CORE-12",
+      "owner": "M05.2",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F3.2",
+      "deliverable": "Requirements analysis workflow with seeded contradictions, ambiguity, gaps and approval gates",
+      "original_dependencies": "F3.1",
+      "original_acceptance": "SPEC-02/05",
+      "owner": "M05.1",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F3.3",
+      "deliverable": "Design generation, traceability, task DAG, dependency and cycle validation",
+      "original_dependencies": "F3.1, F3.2",
+      "original_acceptance": "SPEC-03/04",
+      "owner": "M05.3",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F3.4",
+      "deliverable": "Independent verifier, controlled test runner, PASS/FAIL/UNKNOWN and immutable evidence",
+      "original_dependencies": "F3.1, G1",
+      "original_acceptance": "COR-01/03/05/07, CORE-11",
+      "owner": "M02.4",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F3.5",
+      "deliverable": "Property-based testing adapters, generators, seeds, shrinking and mutant/boundary fixtures",
+      "original_dependencies": "F3.4",
+      "original_acceptance": "COR-02/04",
+      "owner": "M05.4",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F3.6",
+      "deliverable": "Task scheduler, approved transitions, drift detection and stale evidence invalidation",
+      "original_dependencies": "F3.3, F3.4",
+      "original_acceptance": "SPEC-05/06/07, COR-06",
+      "owner": "M02.5",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F3.7",
+      "deliverable": "End-to-end intent → requirements → analysis → design → plan → implementation → independent verification; review/export",
+      "original_dependencies": "F3.2–F3.6",
+      "original_acceptance": "SPEC-01–08, COR-01–07",
+      "owner": "M05.5",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F4.1",
+      "deliverable": "Custom agent roles, steering precedence, skill discovery/versioning",
+      "original_dependencies": "G3",
+      "original_acceptance": "AGT-01/02/03/06",
+      "owner": "M07.1",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F4.2",
+      "deliverable": "Child-agent orchestration, inherited budgets, cancellation and worktree conflict handling",
+      "original_dependencies": "F4.1",
+      "original_acceptance": "AGT-04/05, CORE-08",
+      "owner": "M07.2",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F4.3",
+      "deliverable": "Hook registry, event ordering, limits and duplicate handling",
+      "original_dependencies": "F4.1, F3.6",
+      "original_acceptance": "EXT-01/06",
+      "owner": "M07.3",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F4.4",
+      "deliverable": "Powers manifest, dependency resolution, approvals, version/rollback",
+      "original_dependencies": "F4.1, F4.3",
+      "original_acceptance": "EXT-02/05, SEC-08",
+      "owner": "M07.3",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F4.5",
+      "deliverable": "Authorized MCP adapters and injection/tool-output trust tests",
+      "original_dependencies": "F4.1, F1.5",
+      "original_acceptance": "EXT-03/04/05",
+      "owner": "M07.4",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F4.6",
+      "deliverable": ".sofieignore enforcement, checkpoint/diff/rewind, nonreversible effect warnings",
+      "original_dependencies": "F1.5, F2.4, F3.6",
+      "original_acceptance": "SEC-02/03/05/06/07",
+      "owner": "M06.3",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F4.7",
+      "deliverable": "Combined extension, permission and multi-agent regression suite",
+      "original_dependencies": "F4.2–F4.6",
+      "original_acceptance": "AGT-01–06, EXT-01–06, SEC-01–08",
+      "owner": "M07.5",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F5.1",
+      "deliverable": "Approved institutional identity, roles, project ownership, token lifecycle",
+      "original_dependencies": "G4; institutional approval",
+      "original_acceptance": "GOV-01, SEC-04",
+      "owner": "M08.1",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F5.2",
+      "deliverable": "Isolated remote workspace/worker control plane, resource policy, authenticated session APIs",
+      "original_dependencies": "F5.1, F1.5",
+      "original_acceptance": "CLD-01/05, SEC-06",
+      "owner": "M08.2",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F5.3",
+      "deliverable": "Durable worker lease, remote event history, reconnect/pause/resume and crash reconciliation",
+      "original_dependencies": "F5.2, F2.4",
+      "original_acceptance": "CLD-02/03/04/05/06",
+      "owner": "M08.3",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F5.4",
+      "deliverable": "Central policy/catalog/template/skills distribution with revision and revocation",
+      "original_dependencies": "F5.1, F5.2",
+      "original_acceptance": "GOV-02, SEC-01/08",
+      "owner": "M09.1",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F5.5",
+      "deliverable": "Quota reservation, usage reporting, authorized audit/retention/export",
+      "original_dependencies": "F5.1–F5.4",
+      "original_acceptance": "GOV-03/04/05, SEC-07, NFR-04",
+      "owner": "M09.2",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F5.6",
+      "deliverable": "Supported remote client compatibility, cross-client session continuity",
+      "original_dependencies": "F5.3",
+      "original_acceptance": "CLD-03/06, CORE-12",
+      "owner": "M08.4",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F5.7",
+      "deliverable": "Tenant isolation, incident/backup/restore rehearsal and operator review",
+      "original_dependencies": "F5.2–F5.6",
+      "original_acceptance": "CLD-01–06, SEC-01–08, GOV-01–05",
+      "owner": "M09.3",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F6.1",
+      "deliverable": "Freeze holdout task suite, evaluator, baseline pin, model identities, budgets and thresholds before final runs",
+      "original_dependencies": "G5; P0.5",
+      "original_acceptance": "RES-01/02/05",
+      "owner": "M10.1",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F6.2",
+      "deliverable": "Run paired baseline vs SOFIE, component ablations and routing experiments with fixed rules",
+      "original_dependencies": "F6.1",
+      "original_acceptance": "RES-02/03/04",
+      "owner": "M10.2",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F6.3",
+      "deliverable": "Analyze effect sizes/uncertainty, regression cases, cost/time/reliability tradeoffs and limitations",
+      "original_dependencies": "F6.2",
+      "original_acceptance": "RES-03/04/05",
+      "owner": "M10.3",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F6.4",
+      "deliverable": "Complete all 70 requirement acceptance records, CI, upgrade/rollback, dependency/quality review",
+      "original_dependencies": "G5, F6.3",
+      "original_acceptance": "All mandatory IDs; NFR-01–05",
+      "owner": "M10.4",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F6.5",
+      "deliverable": "Independent review of evaluation, security and release candidate; publish sanitized reproducibility bundle",
+      "original_dependencies": "F6.4",
+      "original_acceptance": "RES-04/05, SEC-07/08",
+      "owner": "M10.4",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F7.1",
+      "deliverable": "Versioned install/onboarding, standard workflow templates, support and incident procedures",
+      "original_dependencies": "G6",
+      "original_acceptance": "GOV-06, NFR-02/03",
+      "owner": "M11.1",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F7.2",
+      "deliverable": "Authorized limited pilot, real project workflows, feedback, access and quota checks",
+      "original_dependencies": "F7.1",
+      "original_acceptance": "GOV-07, CORE-01/12",
+      "owner": "M11.2",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F7.3",
+      "deliverable": "Fix pilot issues, rerun affected regression and acceptance, migration rehearsal",
+      "original_dependencies": "F7.2",
+      "original_acceptance": "GOV-07, NFR-05",
+      "owner": "M11.3",
+      "formal_verdict": "UNKNOWN"
+    },
+    {
+      "id": "F7.4",
+      "deliverable": "College approval, release notes, controlled rollout and rollback plan",
+      "original_dependencies": "F7.3",
+      "original_acceptance": "GOV-06/07, all release gates",
+      "owner": "M11.4",
+      "formal_verdict": "UNKNOWN"
+    }
+  ],
+  "review_backlog": [
+    {
+      "id": "REV-01",
+      "finding": "Commit-to-tree binding at persisted artifact load",
+      "classification": "A_INTEGRATION_PREREQUISITE",
+      "owner": "M01.1",
+      "status": "OPEN"
+    },
+    {
+      "id": "REV-02",
+      "finding": "Crash-safe private artifacts and durable pointer interface",
+      "classification": "A_INTEGRATION_PREREQUISITE",
+      "owner": "M01.2",
+      "status": "OPEN"
+    },
+    {
+      "id": "REV-03",
+      "finding": "Content-based secret screening and explicit model disclosure",
+      "classification": "A_BEFORE_INFERENCE",
+      "owner": "M01.3",
+      "status": "OPEN"
+    },
+    {
+      "id": "REV-04",
+      "finding": "Memory and scale measurements, avoid repeated capture, simplified inspect",
+      "classification": "B_PLANNED",
+      "owner": "M01.4",
+      "status": "OPEN"
+    },
+    {
+      "id": "REV-05",
+      "finding": "Repository integration with existing scheduler",
+      "classification": "B_PLANNED",
+      "owner": "M02.5",
+      "status": "OPEN"
+    },
+    {
+      "id": "REV-06",
+      "finding": "Wider filename, symlink, submodule and dirty-source support",
+      "classification": "C_SCOPE_CHANGE_REQUIRED",
+      "owner": "M06.3",
+      "status": "DEFERRED",
+      "trigger": "Only when real target requires and operator approves revised boundary"
+    }
+  ],
+  "resource_policy": {
+    "default_live_calls": 0,
+    "codex": "Use only for necessary focused implementation/debugging with actual access",
+    "cloud": "Use only for missing deterministic execution capability with actual access",
+    "background": "No unconfigured background execution or automatic credit reset switching"
+  },
+  "change_log": [
+    {
+      "revision": "1.0",
+      "date": "2026-12-16",
+      "reason": "Reconcile completed scoped evidence and fixed remaining plan after operator requested continuity; no source implementation change"
+    }
+  ]
+}
