@@ -126,6 +126,31 @@ def parse_cli(stdout):
             "step_finish_events": sum(r.get("type") == "step_finish" for r in events)}
 
 
+def preload_options(path):
+    """Require installed preload inside the pinned image's dependency tree."""
+    if not isinstance(path, str) or not path.startswith("/opt/opencode/") or any(ch.isspace() for ch in path):
+        raise ValueError("unexpected Solid preload path")
+    if not Path(path).is_file():
+        raise ValueError("Solid preload missing")
+    return "--preload=" + path
+
+
+def resolve_preload(env):
+    # Resolve from CLI package (its declared dependency), not the task repo.
+    # BUN_OPTIONS is inherited by standalone's selfCommand() child, which
+    # otherwise relaunches Bun without explicit CLI flags.
+    proc = subprocess.run(["/usr/local/bin/bun", "-e",
+        'console.log(Bun.resolveSync("@opentui/solid/preload", "/opt/opencode/packages/cli"))'],
+        cwd="/opt/opencode/packages/cli", env=env, stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=False)
+    if proc.returncode != 0:
+        print("Solid preload resolution stderr:", proc.stderr.decode("utf-8", "replace")[-4000:], file=sys.stderr)
+        raise RuntimeError("cannot resolve installed upstream Solid preload")
+    path = proc.stdout.decode("utf-8").strip()
+    options = preload_options(path)
+    return path, options
+
+
 def in_container():
     # Existing trusted image guard: user, capabilities, loopback, clean baseline.
     runpy.run_path("/opt/sofie-container.py")["security_checks"]()
@@ -147,6 +172,7 @@ def in_container():
                    OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_CONFIG_PROJECT_DISABLE="1",
                    OPENCODE_DISABLE_CLAUDE_CODE="1", OPENCODE_FILEWATCHER_DISABLE="1",
                    OPENCODE_DISABLE_FFF="1", TERM="dumb", NO_COLOR="1")
+        env.pop("BUN_OPTIONS", None)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         receipt = {"kind": "stock_cli_container_probe", "status": "FAIL_OR_UNKNOWN",
@@ -154,6 +180,9 @@ def in_container():
                    "entrypoint_sha256": hashlib.sha256(Path(ENTRY).read_bytes()).hexdigest(),
                    "checks": [], "actual_upstream_attempts": 0}
         try:
+            preload, env["BUN_OPTIONS"] = resolve_preload(env)
+            receipt["solid_preload"] = {"path": preload, "sha256": hashlib.sha256(Path(preload).read_bytes()).hexdigest(),
+                                        "method": "inherited_BUN_OPTIONS"}
             checks = [("version", ["--version"]), ("run_help", ["run", "--help"]),
                       ("model_catalog", ["models", "--standalone"]),
                       ("text_run", ["run", "--standalone", "--model", PROVIDER + "/" + MODEL,
@@ -193,6 +222,9 @@ def in_container():
             receipt["clean_worktree"] = clean
             if len(receipt["checks"]) == 4 and all(r["status"] == "PASS" for r in receipt["checks"]) and clean:
                 receipt["status"] = "PASS"
+        except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as exc:
+            receipt["startup_error_type"] = type(exc).__name__
+            print("CLI startup blocked:", str(exc), file=sys.stderr)
         finally:
             server.shutdown()
             thread.join(timeout=5)
@@ -207,6 +239,11 @@ def in_container():
 
 
 class Tests(unittest.TestCase):
+    def test_preload_rejects_untrusted_path(self):
+        for path in ("", "/tmp/preload.ts", "/opt/opencode/with space.ts", None):
+            with self.assertRaises(ValueError):
+                preload_options(path)
+
     def test_stream_response(self):
         raw, mime = response({"model": MODEL, "messages": [{"role": "user"}], "stream": True}, 1)
         self.assertEqual(mime, "text/event-stream")
