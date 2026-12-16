@@ -1,0 +1,325 @@
+"""EC-06b.3: pinned upstream CLI source entry point, local text-only fixture.
+
+No edits to upstream source, live credentials, external model access or new image.
+This qualifies startup and text transport only, not the full stock coding baseline.
+"""
+import argparse
+import hashlib
+import http.server
+import json
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import uuid
+
+MODEL = "sofie-code-0"
+PROVIDER = "sofie-fixture"
+PROMPT = "Reply with the exact fixture text SOFIE_STOCK_CLI_OK. Do not use tools."
+MARKER = "SOFIE_STOCK_CLI_OK"
+ENTRY = "/opt/opencode/packages/cli/src/index.ts"
+MAX_REQUESTS = 4
+MAX_BODY = 262144
+
+
+def response(body, index):
+    if not isinstance(body, dict) or body.get("model") != MODEL:
+        raise ValueError("model mismatch")
+    messages = body.get("messages")
+    if not isinstance(messages, list) or not messages or not all(isinstance(m, dict) for m in messages):
+        raise ValueError("messages invalid")
+    if any(m.get("role") == "tool" for m in messages):
+        raise ValueError("unexpected tool feedback")
+    base = {"id": "stock_fixture_" + str(index), "created": 1, "model": MODEL}
+    usage = {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
+    if body.get("stream") is True:
+        chunks = [{**base, "object": "chat.completion.chunk", "choices": [
+            {"index": 0, "delta": {"role": "assistant", "content": MARKER}, "finish_reason": None}]},
+            {**base, "object": "chat.completion.chunk", "choices": [
+            {"index": 0, "delta": {}, "finish_reason": "stop"}]},
+            {**base, "object": "chat.completion.chunk", "choices": [], "usage": usage}]
+        return (b"".join(b"data: " + json.dumps(c).encode() + b"\n\n" for c in chunks)
+                + b"data: [DONE]\n\n"), "text/event-stream"
+    return json.dumps({**base, "object": "chat.completion", "choices": [
+        {"index": 0, "message": {"role": "assistant", "content": MARKER}, "finish_reason": "stop"}],
+        "usage": usage}).encode(), "application/json"
+
+
+class FixtureServer(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.attempts = 0
+        self.accepted = []
+        self.denied = 0
+        super().__init__(("127.0.0.1", 0), Handler)
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def answer(self, status, raw=b"", mime="application/json"):
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self):
+        with self.server.lock:
+            self.server.denied += 1
+        self.answer(403, b'{"error":"route blocked"}')
+
+    def do_POST(self):
+        server = self.server
+        with server.lock:
+            if self.path != "/v1/chat/completions" or server.attempts >= MAX_REQUESTS:
+                server.denied += 1
+                return self.answer(403, b'{"error":"route or budget blocked"}')
+            server.attempts += 1
+            index = server.attempts
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if self.headers.get("Transfer-Encoding") or not 0 < size <= MAX_BODY:
+                raise ValueError("size")
+            body = json.loads(self.rfile.read(size))
+            raw, mime = response(body, index)
+            prompt_seen = any(m.get("role") == "user" and PROMPT in json.dumps(m) for m in body["messages"])
+            tools = body.get("tools") or []
+            names = [t.get("function", {}).get("name") for t in tools if isinstance(t, dict)]
+            safe_names = sorted(set(n for n in names if isinstance(n, str) and n.isascii()
+                                    and n.replace("_", "").replace("-", "").isalnum() and len(n) <= 64))
+            with server.lock:
+                server.accepted.append({"request": index, "model_matches": True,
+                                        "prompt_seen": prompt_seen, "stream": body.get("stream") is True,
+                                        "tool_names": safe_names, "tool_count": len(tools)})
+            self.answer(200, raw, mime)
+        except (ValueError, TypeError, KeyError, AttributeError, OSError):
+            with server.lock:
+                server.denied += 1
+            self.answer(400, b'{"error":"fixture rejected"}')
+
+
+def parse_cli(stdout):
+    events = []
+    for line in stdout.splitlines():
+        try:
+            row = json.loads(line)
+        except (ValueError, UnicodeError):
+            continue
+        if isinstance(row, dict):
+            events.append(row)
+    text = "".join(row.get("part", {}).get("text", "") for row in events
+                   if row.get("type") == "text" and isinstance(row.get("part"), dict)
+                   and isinstance(row["part"].get("text"), str))
+    return {"marker_text": text.strip() == MARKER,
+            "error_events": sum(r.get("type") == "error" for r in events),
+            "tool_events": sum(r.get("type") == "tool_use" for r in events),
+            "step_finish_events": sum(r.get("type") == "step_finish" for r in events)}
+
+
+def in_container():
+    # Existing trusted image guard: user, capabilities, loopback, clean baseline.
+    runpy.run_path("/opt/sofie-container.py")["security_checks"]()
+    with tempfile.TemporaryDirectory(prefix="stock-cli-") as tmp, FixtureServer() as server:
+        root = Path(tmp)
+        config = root / "config"
+        config.mkdir()
+        file = config / "opencode.json"
+        file.write_text(json.dumps({
+            "model": PROVIDER + "/" + MODEL,
+            "providers": {PROVIDER: {"package": "@opencode/ai/providers/openai-compatible",
+                "settings": {"baseURL": "http://127.0.0.1:" + str(server.server_port) + "/v1",
+                             "apiKey": "fixture-not-a-secret"},
+                "models": {MODEL: {"capabilities": {"tools": True},
+                                   "limit": {"context": 8192, "output": 2048}}}}},
+            "experimental": {"full_codemode": False, "codemode_agents": False, "machine_relays": False}
+        }))
+        env = dict(os.environ, OPENCODE_CONFIG_DIR=str(config), OPENCODE_CONFIG=str(file),
+                   OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_CONFIG_PROJECT_DISABLE="1",
+                   OPENCODE_DISABLE_CLAUDE_CODE="1", OPENCODE_FILEWATCHER_DISABLE="1",
+                   OPENCODE_DISABLE_FFF="1", TERM="dumb", NO_COLOR="1")
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        receipt = {"kind": "stock_cli_container_probe", "status": "FAIL_OR_UNKNOWN",
+                   "network": "loopback_only", "uid": os.geteuid(),
+                   "entrypoint_sha256": hashlib.sha256(Path(ENTRY).read_bytes()).hexdigest(),
+                   "checks": [], "actual_upstream_attempts": 0}
+        try:
+            checks = [("version", ["--version"]), ("run_help", ["run", "--help"]),
+                      ("model_catalog", ["models", "--standalone"]),
+                      ("text_run", ["run", "--standalone", "--model", PROVIDER + "/" + MODEL,
+                                    "--agent", "build", "--format", "json", "--title", "Stock fixture", PROMPT])]
+            for label, args in checks:
+                started = time.monotonic()
+                try:
+                    proc = subprocess.run(["/usr/local/bin/bun", ENTRY, *args], cwd="/testbed",
+                        env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE, timeout=90, check=False)
+                except subprocess.TimeoutExpired:
+                    receipt["checks"].append({"name": label, "status": "TIMEOUT"})
+                    break
+                stdout = proc.stdout.decode("utf-8", "replace")
+                stderr = proc.stderr.decode("utf-8", "replace")
+                row = {"name": label, "exit": proc.returncode,
+                       "elapsed_ms": round((time.monotonic() - started) * 1000, 2)}
+                if label == "version":
+                    # Pinned unbundled source deliberately reports "local".
+                    ok = any(line.strip() in ("local", "2.5.1") for line in stdout.splitlines())
+                elif label == "run_help":
+                    ok = all(flag in stdout for flag in ("--model", "--format", "--standalone"))
+                elif label == "model_catalog":
+                    ok = PROVIDER + "/" + MODEL in stdout.splitlines()
+                else:
+                    row.update(parse_cli(stdout))
+                    ok = (row["marker_text"] and row["error_events"] == 0 and row["tool_events"] == 0
+                          and row["step_finish_events"] >= 1 and any(r["prompt_seen"] for r in server.accepted))
+                row["status"] = "PASS" if proc.returncode == 0 and ok else "FAIL_OR_UNKNOWN"
+                receipt["checks"].append(row)
+                if row["status"] != "PASS":
+                    # Local fixture only; store diagnostics in private host log.
+                    print("CLI diagnostic stdout tail:", stdout[-4000:], file=sys.stderr)
+                    print("CLI diagnostic stderr tail:", stderr[-4000:], file=sys.stderr)
+                    break
+            clean = not subprocess.check_output(["git", "-C", "/testbed", "status", "--porcelain"]).strip()
+            receipt["clean_worktree"] = clean
+            if len(receipt["checks"]) == 4 and all(r["status"] == "PASS" for r in receipt["checks"]) and clean:
+                receipt["status"] = "PASS"
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+        receipt["fixture_requests"] = server.attempts
+        receipt["fixture_accepted"] = sorted(server.accepted, key=lambda r: r["request"])
+        receipt["fixture_denied"] = server.denied
+        if (not 1 <= server.attempts <= MAX_REQUESTS or server.denied or
+                len(server.accepted) != server.attempts):
+            receipt["status"] = "FAIL_OR_UNKNOWN"
+        print(json.dumps(receipt), flush=True)
+        return 0 if receipt["status"] == "PASS" else 1
+
+
+class Tests(unittest.TestCase):
+    def test_stream_response(self):
+        raw, mime = response({"model": MODEL, "messages": [{"role": "user"}], "stream": True}, 1)
+        self.assertEqual(mime, "text/event-stream")
+        self.assertIn(MARKER.encode(), raw)
+        self.assertTrue(raw.endswith(b"data: [DONE]\n\n"))
+
+    def test_nonstream(self):
+        raw, mime = response({"model": MODEL, "messages": [{"role": "user"}]}, 1)
+        self.assertEqual(mime, "application/json")
+        self.assertEqual(json.loads(raw)["choices"][0]["message"]["content"], MARKER)
+
+    def test_invalid_model_and_feedback(self):
+        for body in ({"model": "external", "messages": [{"role": "user"}]},
+                     {"model": MODEL, "messages": [{"role": "tool"}]},
+                     {"model": MODEL, "messages": []}):
+            with self.assertRaises(ValueError):
+                response(body, 1)
+
+    def test_json_events_not_echo(self):
+        self.assertFalse(parse_cli(PROMPT)["marker_text"])
+        events = [{"type": "text", "part": {"text": MARKER}},
+                  {"type": "step_finish", "part": {}}]
+        self.assertTrue(parse_cli("\n".join(json.dumps(r) for r in events))["marker_text"])
+        self.assertEqual(parse_cli(json.dumps({"type": "error"}))["error_events"], 1)
+
+
+def main():
+    import repository_live as live
+    import repository_pilot as pilot
+    import swebench_verified as verified
+    import correctness_verifier as correctness
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--state", type=Path, default=verified.DEFAULT_STATE)
+    parser.add_argument("--self-test", action="store_true")
+    args = parser.parse_args()
+    if not unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(Tests)).wasSuccessful():
+        return 1
+    if args.self_test:
+        return 0
+    if os.geteuid() == 0:
+        raise RuntimeError("normal operator required")
+    os.umask(0o077)
+    verified.check()
+    verified.require_package()
+    state = args.state.expanduser().resolve()
+    if state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
+        raise RuntimeError("private state required")
+    manifest, task = pilot.load_task(state)
+    proof = correctness.load_json(state / "repository-preflight.json")
+    detail = correctness.load_json(state / "repository-source-detail.json")
+    image = live.validate_binding(proof, detail, manifest, task)
+    if pilot.inspect_image(image["image_id"])["Id"] != image["image_id"]:
+        raise RuntimeError("immutable image mismatch")
+    live.check_tracked_worktree(image["image_id"], image["uid"], image["gid"])
+    run_id = "stock-cli-preflight-" + uuid.uuid4().hex
+    run_dir = state / "runs" / run_id
+    run_dir.mkdir(mode=0o700)
+    name = "sofie-" + run_id
+    receipt = {"kind": "stock_cli_preflight", "run_id": run_id, "status": "FAIL_OR_UNKNOWN",
+               "image_id": image["image_id"], "upstream_source_revision": verified.OPENCODE,
+               "actual_upstream_attempts": 0, "live_execution_authorized": False,
+               "source_sha256": verified.sha(Path(__file__))}
+    created = False
+    try:
+        cmd = ["docker", "create", "-i", "--name", name, *pilot.flags(), image["image_id"],
+               "-i", "HOME=/home/sofie-agent", "PATH=/opt/sofie-test-env/bin:/usr/local/bin:/usr/bin:/bin",
+               "SHELL=/bin/bash", "CI=1", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null",
+               "PYTHONDONTWRITEBYTECODE=1", "/opt/sofie-test-env/bin/python", "-", "--container"]
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, timeout=30)
+        created = True
+        info = json.loads(pilot.output(["docker", "inspect", name], timeout=30))[0]
+        hc = info["HostConfig"]
+        if (info["Mounts"] or hc["NetworkMode"] != "none" or hc["Privileged"]
+                or "ALL" not in (hc.get("CapDrop") or []) or hc.get("Devices")
+                or hc.get("PidMode") not in ("", "private") or hc.get("IpcMode") != "private"
+                or not any(str(x).startswith("no-new-privileges") for x in hc.get("SecurityOpt", []))
+                or info["Config"]["User"] != str(os.getuid()) + ":" + str(os.getgid())
+                or hc["Memory"] != 5 * 1024**3 or hc["PidsLimit"] != 256
+                or hc["NanoCpus"] != 2_000_000_000):
+            raise RuntimeError("container isolation mismatch")
+        with (run_dir / "stdout.log").open("wb") as out, (run_dir / "stderr.log").open("wb") as err:
+            proc = subprocess.run(["docker", "start", "-ai", name], input=Path(__file__).read_bytes(),
+                                  stdout=out, stderr=err, timeout=420, check=False)
+        receipt["container_exit"] = proc.returncode
+        raw = correctness.bounded_read(run_dir / "stdout.log", 1_000_000)
+        rows = [json.loads(line) for line in raw.splitlines() if line.startswith(b'{"kind": "stock_cli_container_probe"')]
+        if len(rows) == 1:
+            receipt["worker"] = rows[0]
+            if proc.returncode == 0 and rows[0]["status"] == "PASS":
+                receipt["status"] = "PASS"
+        if receipt["status"] != "PASS":
+            # No live credentials; fixture diagnostics are retained privately.
+            print("Stock CLI preflight blocked. Inspect private stderr.log for startup errors.")
+    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as exc:
+        receipt["error_type"] = type(exc).__name__
+        print("BLOCKED:", str(exc), file=sys.stderr)
+    finally:
+        receipt["container_removed"] = not created or subprocess.run(
+            ["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=30).returncode == 0
+        if not receipt["container_removed"]:
+            receipt["status"] = "FAIL_OR_UNKNOWN"
+        verified.write_json(run_dir / "receipt.json", receipt)
+        print(json.dumps(receipt, indent=2))
+        print("Private receipt:", run_dir / "receipt.json")
+        print("Private CLI diagnostics:", run_dir / "stderr.log")
+    return 0 if receipt["status"] == "PASS" else 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(in_container() if sys.argv[1:] == ["--container"] else main())
+    except (RuntimeError, ValueError, OSError, KeyError, subprocess.SubprocessError) as exc:
+        print("BLOCKED:", str(exc), file=sys.stderr)
+        sys.exit(2)
