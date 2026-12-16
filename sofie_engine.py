@@ -91,3 +91,68 @@ def execute_edit(root, session, before, key, policy):
     # repository receipt persists runtime execution-control and candidate evidence;
     # caller receives the selected policy separately for workflow linkage.
     return {**result, "execution_policy": policy.receipt()}
+
+
+def execute_workflow(root,rid,key,*,builder=None,runner=None,readiness=True):
+    """One sequential verified task loop. Caller holds spec session lock.
+
+    Injectable builder/observation transports are internal offline test seams;
+    production CLI supplies neither. No arbitrary shell or model fallback.
+    """
+    import sofie_workflow as wf
+    import sofie_verifier as verifier
+    import sofie_spec as spec
+    from sofie import get_session, validate_task
+    if not key:
+        raise AdmissionError("Authorized SOFIE credential required.")
+    while True:
+        row=wf.inspect(root,rid)
+        if row["status"]!="READY":
+            return workflow_summary(row)
+        view=spec.load(root,row["spec_id"])
+        binding=row["binding"]
+        done=set(row["checkpoint"]["evidence"]["verified_tasks"])
+        task=next((t for tid in binding["order"] for t in binding["tasks"]
+                   if t["id"]==tid and tid not in done and set(t["depends_on"])<=done),None)
+        if task is None:
+            raise AdmissionError("No dependency-ready task; inspect workflow evidence.")
+        if row["remaining"]<=0:
+            return workflow_summary(row)
+        names=binding["scope"]
+        session=get_session(root,row["spec_id"])
+        if readiness:
+            qualify(root,session,names,task["files"])
+        # Bound repair uses only failure identifiers, never hidden expected values.
+        failures=[]
+        for old in row["attempts"]:
+            if (old["head"]==row["head"] and old["task_id"]==task["id"]
+                    and old["epoch"]==row["epoch"] and old["status"]=="FAILED"):
+                previous=(old["receipt"] or {}).get("verification") or {}
+                failures.extend(g["id"] for g in previous.get("checks",[]) if g["status"]=="FAIL")
+        prompt=spec.task_prompt(view,task)
+        if failures:
+            prompt+="\nPrevious candidate failed independent checks: "+", ".join(failures)+". Review the approved task and repair from the last verified checkpoint."
+        session={**session,"task":validate_task(prompt)}
+        attempt=wf.reserve(root,rid,task["id"],row["head"],verifier.identity())
+        print("SOFIE: "+task["id"]+" admitted ("+str(attempt["allowance"])+" requests)",file=sys.stderr)
+        try:
+            receipt=(builder or runtime.build)(root,session,names,key,
+                initial=row["checkpoint"]["payload"]["files"],
+                context_mode=binding["policy"]["context_policy"],writable=task["files"],
+                request_limit=attempt["allowance"],attempt_id=attempt["attempt_id"])
+            outcome=wf.complete(root,rid,attempt["attempt_id"],receipt,runner=runner)
+        except BaseException:
+            # An unresolved RUNNING intent survives restart; no blind replay.
+            wf.mark_uncertain(root,rid,attempt["attempt_id"])
+            raise
+        print("SOFIE: "+task["id"]+" -> "+outcome,file=sys.stderr)
+
+
+def workflow_summary(row):
+    return {"run_id":row["id"],"spec_id":row["spec_id"],"status":row["status"],
+            "head":row["head"],"verified_tasks":row["checkpoint"]["evidence"]["verified_tasks"],
+            "task_count":len(row["binding"]["order"]),"budget":row["budget"],
+            "charged":row["charged"],"remaining":row["remaining"],
+            "attempts":[{"task_id":a["task_id"],"attempt_id":a["id"],"status":a["status"],
+                         "actual":a["actual"],"allowance":a["allowance"]} for a in row["attempts"]],
+            "project_modified":False,"external_fallback":False}
