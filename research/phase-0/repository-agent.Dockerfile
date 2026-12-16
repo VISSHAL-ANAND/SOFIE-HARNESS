@@ -55,5 +55,14 @@ RUN set -eux; \
     chown -R "$AGENT_UID:$AGENT_GID" /testbed /home/sofie-agent; \
     chmod 700 /home/sofie-agent; \
     chmod a+r /opt/sofie-container.py /opt/sofie-base-commit /opt/sofie-base-tree
+# The exported checkout was created under the host's private umask.
+# Runtime needs read/traverse access, not ownership or write access.
+RUN set -eux; \
+    chown -R root:root /opt/opencode; \
+    chmod -R a+rX,go-w /opt/opencode
 WORKDIR /testbed
 USER ${AGENT_UID}:${AGENT_GID}
+RUN test -x /opt/opencode/packages/sdk && \
+    test -r /opt/opencode/packages/sdk/test/sofie-repository.ts && \
+    test ! -w /opt/opencode/packages/sdk && \
+    /usr/local/bin/bun --version
