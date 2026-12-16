@@ -304,6 +304,28 @@ def assert_container(name, relay_dir):
         raise RuntimeError("unexpected container mounts")
 
 
+def worker_diagnostics(name):
+    result = subprocess.run(["docker", "logs", "--tail", "2000", name], stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, check=True, timeout=30)
+    evidence = {"catalog_calls": 0}
+    for line in result.stdout.splitlines():
+        try:
+            row = json.loads(line)
+        except (ValueError, UnicodeError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        if row.get("kind") == "repository_container":
+            evidence["container_check"] = {k: row.get(k) for k in
+                                           ("status", "uid", "network", "base_commit", "base_tree")}
+        elif row.get("kind") == "repository_catalog":
+            evidence["catalog_calls"] += 1
+        elif row.get("kind") == "repository_sdk":
+            evidence["sdk_summary"] = {k: row.get(k) for k in
+                                       ("status", "toolCalls", "toolFailures", "blockedFetches")}
+    return evidence
+
+
 def collect(name, image_id, run_dir):
     # Docker streams the stopped container's tree. Bound the host-side archive;
     # never unpack the model's files onto the host.
@@ -393,16 +415,20 @@ def run_worker(state, manifest, task, image, model, preflight, key):
             # No agent process may be running during export; relay is closed.
             if output(["docker", "inspect", "--format", "{{.State.Running}}", name], timeout=30) != "false":
                 raise RuntimeError("worker still running")
+            receipt.update(worker_diagnostics(name))
             patch = collect(name, image["image_id"], run_dir)
             patch_path = run_dir / "candidate.patch"
             patch_path.write_text(patch, encoding="utf-8")
             receipt["patch_sha256"] = verified.sha(patch_path)
-            complete = (receipt.get("sdk_exit") == 0 and receipt["requests"] > 0
+            complete = (receipt.get("container_check", {}).get("status") == "PASS"
+                        and receipt.get("sdk_summary", {}).get("status") == "COMPLETED"
+                        and receipt.get("sdk_exit") == 0 and receipt["requests"] > 0
                         and receipt["requests"] == receipt["successful_requests"]
                         and receipt["rejected"] == 0 and receipt["feedback_seen"])
             if preflight:
                 expected_header = "diff --git a/" + MARKER + " b/" + MARKER
-                if complete and receipt["requests"] == 3 and patch.count("diff --git ") == 1 \
+                if complete and receipt["requests"] == 3 and receipt.get("sdk_summary", {}).get("toolCalls") == 2 \
+                        and receipt.get("sdk_summary", {}).get("toolFailures") == 0 and patch.count("diff --git ") == 1 \
                         and expected_header in patch and "+" + MARKER_TEXT + "\n" in patch:
                     receipt["status"] = "PASS"
             else:
@@ -423,6 +449,10 @@ def run_worker(state, manifest, task, image, model, preflight, key):
         receipt["container_removed"] = removed.returncode == 0
         if not receipt["container_removed"] and receipt["status"] == "PASS":
             receipt["status"] = "FAIL_OR_UNKNOWN"
+        usage = [r.get("usage", {}).get("total_tokens") for r in receipt.get("request_receipts", [])]
+        known = [n for n in usage if type(n) is int and n >= 0]
+        receipt["known_total_tokens"] = sum(known)
+        receipt["complete_token_total"] = sum(known) if receipt.get("requests") and len(known) == receipt["requests"] else None
         receipt["elapsed_ms"] = round((time.monotonic() - started) * 1000, 2)
         verified.write_json(run_dir / "receipt.json", receipt)
         print(json.dumps(receipt, indent=2))
