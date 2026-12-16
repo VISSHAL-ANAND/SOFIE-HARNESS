@@ -226,6 +226,55 @@ def load_task(state):
     return manifest, task
 
 
+def parse_tree(raw):
+    entries = {}
+    for item in raw.split(b"\0"):
+        if not item:
+            continue
+        meta, path = item.split(b"\t", 1)
+        mode, kind, oid = meta.split(b" ")
+        if path in entries or kind not in (b"blob", b"commit"):
+            raise RuntimeError("unexpected git tree entry")
+        if not re.fullmatch(rb"[0-9a-f]{40}", oid):
+            raise RuntimeError("invalid git object")
+        entries[path] = (mode, kind, oid)
+    return entries
+
+
+def compare_trees(canonical, official):
+    old = parse_tree(canonical)
+    new = parse_tree(official)
+    changed = sorted(p for p in old.keys() & new.keys() if old[p] != new[p])
+    added = sorted(new.keys() - old.keys())
+    removed = sorted(old.keys() - new.keys())
+    def names(paths):
+        return [p.decode("utf-8", errors="backslashreplace") for p in paths[:30]]
+    return {"same_tree_entries": not (added or removed or changed),
+            "canonical_files": len(old), "official_files": len(new),
+            "changed_count": len(changed), "added_count": len(added),
+            "removed_count": len(removed), "changed_paths_sample": names(changed),
+            "added_paths_sample": names(added), "removed_paths_sample": names(removed)}
+
+
+def audit_official_source(image_id, canonical_entries):
+    # Trusted read-only metadata inspection, not an inference worker. No host
+    # mounts, credentials, external network or file contents returned.
+    name = "sofie-source-audit-" + uuid.uuid4().hex
+    cmd = ["docker", "run", "--rm", "--name", name, "--network", "none",
+           "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+           "--user", "0:0", "--memory", "512m", "--pids-limit", "64",
+           "--entrypoint", "/bin/bash", image_id, "-ec",
+           "GIT_OPTIONAL_LOCKS=0 git -c safe.directory=/testbed -C /testbed ls-tree -r -z --full-tree HEAD"]
+    try:
+        entries = subprocess.check_output(cmd, timeout=60)
+    finally:
+        subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, check=False, timeout=30)
+    audit = compare_trees(canonical_entries, entries)
+    print(json.dumps({"kind": "official_source_audit", **audit}), flush=True)
+    return audit
+
+
 def prepare_canonical_source(context, commit):
     """Fetch only the original public base commit; export tracked files, not Git history."""
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
@@ -260,7 +309,9 @@ def prepare_canonical_source(context, commit):
         if (dest / ".git").exists():
             raise RuntimeError("unexpected history in canonical source")
         print(json.dumps({"kind": "canonical_source", "commit": commit, "tree": tree}), flush=True)
-        return tree
+        entries = subprocess.check_output([*cmd, "ls-tree", "-r", "-z", "--full-tree", "FETCH_HEAD"],
+                                          env=env, timeout=30)
+        return tree, entries
 
 
 def build_image(manifest, checkout):
@@ -283,7 +334,8 @@ def build_image(manifest, checkout):
     tag = "sofie-swe-agent:" + fingerprint
     with tempfile.TemporaryDirectory(prefix="sofie-agent-build-") as tmp:
         context = Path(tmp)
-        canonical_tree = prepare_canonical_source(context, manifest["base_commit"])
+        canonical_tree, canonical_entries = prepare_canonical_source(context, manifest["base_commit"])
+        source_audit = audit_official_source(base_id, canonical_entries)
         (context / "opencode").mkdir()
         archive = context / "source.tar"
         with archive.open("wb") as out:
@@ -307,7 +359,7 @@ def build_image(manifest, checkout):
     image = inspect_image(tag)
     return {"image_id": image["Id"], "official_image_id": base_id,
             "official_repo_digests": base.get("RepoDigests", []), "agent_tag": tag,
-            "base_commit": manifest["base_commit"], "base_tree": canonical_tree, "source_hashes": hashes,
+            "base_commit": manifest["base_commit"], "base_tree": canonical_tree, "source_audit": source_audit, "source_hashes": hashes,
             "bun_sha256": verified.sha(Path(bun).resolve()), "uid": os.getuid(), "gid": os.getgid()}
 
 
@@ -505,6 +557,17 @@ def run_worker(state, manifest, task, image, model, preflight, key):
 
 
 class Tests(unittest.TestCase):
+    def test_tree_audit(self):
+        def entry(path, oid, mode=b"100644"):
+            return mode + b" blob " + oid * 40 + b"\t" + path + b"\0"
+        a = entry(b"a.py", b"a") + entry(b"gone.py", b"b")
+        b = entry(b"a.py", b"c") + entry(b"new.py", b"d")
+        self.assertTrue(compare_trees(a, a)["same_tree_entries"])
+        diff = compare_trees(a, b)
+        self.assertEqual((diff["changed_count"], diff["added_count"], diff["removed_count"]), (1, 1, 1))
+        self.assertFalse(diff["same_tree_entries"])
+        self.assertEqual(diff["changed_paths_sample"], ["a.py"])
+
     def test_path(self):
         for p in ("sympy/core/basic.py", "/testbed/sympy/core/basic.py", "."):
             self.assertTrue(path_ok(p))
@@ -618,6 +681,8 @@ def main():
             or inspect_image(manifest["official_image"])["Id"] != image["official_image_id"]
             or inspect_image(image["image_id"])["Id"] != image["image_id"]):
         raise RuntimeError("matching successful repository preflight required")
+    if not image.get("source_audit", {}).get("same_tree_entries", False):
+        raise RuntimeError("official image source differs from canonical source; research review required before live inference")
     if not sys.stdin.isatty():
         raise RuntimeError("interactive terminal required")
     print("Real public issue; up to", MAX_REQUESTS, "SOFIE requests, requested output cap", MAX_OUTPUT,
