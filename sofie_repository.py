@@ -139,7 +139,9 @@ def run(root, session, before, key, *, builder=runtime.build):
         candidate = builder(root, work, names, key, initial=before)
         receipt.update(build_id=candidate.get("build_id"), build_status=candidate.get("status"),
                        actual_upstream_attempts=candidate.get("actual_upstream_attempts"),
-                       execution_control=candidate.get("execution_control"))
+                       execution_control=candidate.get("execution_control"),
+                       context_projection=candidate.get("context_projection"),
+                       context_policy=candidate.get("context_policy"))
         if candidate.get("status") != "CANDIDATE_READY":
             receipt["status"] = "BUILD_BLOCKED"
         else:
