@@ -12,6 +12,7 @@ from urllib.request import Request, build_opener, HTTPSHandler, ProxyHandler
 
 import coding_pilot as protocol
 import execution_control as ec
+import context_projection as projection
 import live_sdk_relay as baseline
 from qualify_sofie import BASE, NoRedirect
 
@@ -20,12 +21,21 @@ TRANSPORT_TIMEOUT = 90
 MAX_CONSECUTIVE_FAILURES = 2
 
 
-def prepare(raw, model):
+def prepare(raw, model, context_mode="verbatim"):
     body = protocol.prepare(raw, model)
     original = json.loads(raw)
     requested = original.get("max_tokens", original.get("max_completion_tokens", OUTPUT_CAP))
     body["max_tokens"] = min(requested, OUTPUT_CAP) if type(requested) is int and requested > 0 else OUTPUT_CAP
     return body
+
+
+def project_request(body, mode):
+    if mode == "compact":
+        return projection.project(body)
+    if mode != "verbatim":
+        raise ValueError("unknown context policy")
+    size = len(projection.encoded(body))
+    return body, {"before_bytes": size, "after_bytes": size, "duplicates": 0, "saved_bytes": 0}
 
 
 def inspect_response(raw, stream, model, validator):
@@ -106,6 +116,7 @@ class Handler(baseline.Handler):
             if len(raw) != size:
                 raise ValueError("size")
             body = prepare(raw, self.server.model)
+            body, context_receipt = project_request(body, self.server.context_mode)
         except (ValueError, TypeError, OSError, KeyError, AttributeError, IndexError):
             with self.server.controller.lock:
                 self.server.invalid_requests += 1
@@ -114,6 +125,8 @@ class Handler(baseline.Handler):
         index = controller.reserve()
         if index is None:
             return self.local_reject(429, "REQUEST_BUDGET_OR_CIRCUIT_STOP")
+        with controller.lock:
+            self.server.context_receipts[index] = context_receipt
         metadata = None
         outcome, reason, status = "transport_error", "UPSTREAM_TRANSPORT", None
         try:
@@ -145,6 +158,7 @@ class Handler(baseline.Handler):
         with controller.lock:
             receipt = dict(controller.receipts[index])
         receipt["max_tokens"] = body["max_tokens"]
+        receipt["context"] = context_receipt
         print(json.dumps({"relay":"mock" if self.server.mock else "upstream",**receipt}),flush=True)
         if outcome == "accepted":
             return self.answer(200,payload,mime)
@@ -155,11 +169,15 @@ class Relay(socketserver.ThreadingUnixStreamServer):
     daemon_threads = True
     block_on_close = False
 
-    def __init__(self,path,model,key,controller,validator,mock_opener=None):
+    def __init__(self,path,model,key,controller,validator,mock_opener=None,context_mode="verbatim"):
         if model not in protocol.MODELS:
             raise ValueError("unapproved model")
         self.model,self.key = model,key
         self.controller,self.validator = controller,validator
+        if context_mode not in ("verbatim", "compact"):
+            raise ValueError("unsupported context policy")
+        self.context_mode = context_mode
+        self.context_receipts = {}
         self.invalid_requests = 0
         self.mock = mock_opener is not None
         self.opener = mock_opener if self.mock else build_opener(
