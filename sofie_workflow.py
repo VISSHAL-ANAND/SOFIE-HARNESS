@@ -169,6 +169,7 @@ def create(root,view,manifest,files,policy,identity,budget):
     from sofie_spec import load
     from sofie_repository import snapshot
     from sofie_engine import ExecutionPolicy
+    from sofie_verifier import validate_manifest, identity as current_identity
     require(type(budget) is int and 1<=budget<=MAX_BUDGET,"Invalid workflow request budget.")
     current=load(root,view["spec_id"])
     require(current["sha256"]==view["sha256"] and current["approvals"]==view["approvals"]
@@ -176,6 +177,8 @@ def create(root,view,manifest,files,policy,identity,budget):
     require(policy==ExecutionPolicy(current["model"],policy.get("context_policy")).receipt(),
             "Invalid execution policy binding.")
     require(snapshot(root,current["scope"])==files,"Source changed before admission.")
+    validate_manifest(manifest,current)
+    require(identity==current_identity(),"Execution environment identity mismatch.")
     binding=binding_for(current,manifest,files,policy,identity)
     payload=snapshot_payload(files)
     initial,record=checkpoint(None,payload,{"verified_tasks":[],"checks":[]})
@@ -204,6 +207,7 @@ def inspect(root,rid):
 
 
 def assert_current(root,row,identity):
+    from sofie_verifier import validate_manifest, identity as current_identity
     from sofie_spec import load
     from sofie_repository import snapshot
     binding=row["binding"]
@@ -212,8 +216,9 @@ def assert_current(root,row,identity):
             and digest(view["approvals"])==binding["approval_sha256"],"Stale specification approval.")
     require(snapshot_payload(snapshot(root,view["scope"]))["hashes"]==binding["initial_hashes"],
             "Working tree changed; workflow is stale.")
-    require(identity==binding["environment"],"Execution environment changed.")
+    require(identity==binding["environment"] and identity==current_identity(),"Execution environment changed.")
     require(digest(binding["manifest"])==binding["manifest_sha256"],"Manifest integrity mismatch.")
+    validate_manifest(binding["manifest"],view)
     return view
 
 
