@@ -129,6 +129,6 @@ Suggested sanitized manifest: runID, experimentID, requirementIDs, baseline/cand
 ## 6. Current evidence and blockers
 
 - Standalone deterministic mock provider tests previously recorded 7/7 PASS; not a live model or SDK runtime result.
-- Linux operator reported successful privileged namespace preflight with UID 1000, exact OpenCode checkout and Bun 1.4.4. Dependency installation still running in last supplied terminal output. No SDK assertion output yet.
+- Linux operator reported successful privileged namespace preflight with UID 1000, exact OpenCode checkout and Bun 1.4.4. On 2026-12-16 all 7 SDK smoke checks and 7 mock fixture tests passed, including direct tool round-trip and session retrieval after clean host reopen. These are preliminary operator-reported results, not release acceptance.
 - All acceptance matrix cases remain UNKNOWN. No SOFIE deployment qualification, live benchmark, measured gain or production security certification.
 - Further work: complete P0 audit and SDK probe; actual endpoint inventory and authorized access; related-work and Kiro parity mapping; baseline; decide extension boundary and quantitative targets. Draft must be reviewed and approved before G0.
