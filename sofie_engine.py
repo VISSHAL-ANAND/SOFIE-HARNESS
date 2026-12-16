@@ -1,0 +1,92 @@
+"""Shared application service: one admission path for native engineering work.
+
+The CLI owns presentation; OpenCode owns tools; this module owns policy and
+the boundary between candidate generation and trusted evaluation.
+"""
+from dataclasses import dataclass
+import getpass
+import sys
+import warnings
+
+import sofie_runtime as runtime
+import sofie_repository as repository
+
+
+class AdmissionError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class ExecutionPolicy:
+    model: str
+    context: str = "verbatim"
+
+    def __post_init__(self):
+        if self.model not in runtime.protocol.MODELS:
+            raise AdmissionError("Unapproved model alias.")
+        if self.context not in ("verbatim", "compact"):
+            raise AdmissionError("Unsupported context policy.")
+
+    def receipt(self):
+        # No invented model capacity or quota: explicit pin, no live ranking.
+        return {"model": self.model, "routing": "EXPLICIT_PIN",
+                "deployment_revision": None, "context_limit": None,
+                "provider_quota": None, "context_policy": self.context,
+                "max_requests_per_build": runtime.CAP,
+                "requested_output_cap": runtime.OUTPUT_CAP,
+                "external_fallback": False}
+
+
+def credential(prompt="SOFIE API key (memory only): "):
+    if not sys.stdin.isatty():
+        raise AdmissionError("Interactive terminal required for credential entry.")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        key = getpass.getpass(prompt).strip()
+    if not key or any(c in key for c in "\r\n"):
+        raise AdmissionError("Invalid SOFIE credential.")
+    return key
+
+
+def qualify(root, session, files):
+    """One native readiness gate for all product workflows, zero inference."""
+    names = runtime.approved_files(files)
+    if runtime.mock_qualified(root, session["id"], names):
+        return
+    print("SOFIE: qualifying changed native runtime (zero API requests)", file=sys.stderr)
+    evidence = runtime.build(root, session, names)
+    if evidence.get("status") != "MOCK_PASS":
+        raise AdmissionError("Native runtime readiness blocked. Receipt: " +
+                             str(evidence.get("receipt_path", "unavailable")))
+    print("SOFIE: native runtime ready", file=sys.stderr)
+
+
+def approve_source(before, policy, *, confirm=input):
+    """Human explicitly approves byte snapshot disclosure and local limits."""
+    if not sys.stdin.isatty():
+        raise AdmissionError("Interactive terminal required for source approval.")
+    print("Source snapshot to disclose to the institute SOFIE gateway:", file=sys.stderr)
+    for name, text in before.items():
+        print("  " + name + " | " + str(len(text.encode())) + " bytes | " +
+              repository.digest(text.encode()), file=sys.stderr)
+    print("Model: " + policy.model + "; context: " + policy.context +
+          "; up to " + str(runtime.CAP) + " requests, " + str(runtime.OUTPUT_CAP) +
+          " requested output tokens/request. Check selected source for secrets. "
+          "No host code changes or execution.", file=sys.stderr)
+    if confirm("Confirm source disclosure and authorized quota [type YES]: ") != "YES":
+        raise AdmissionError("Source approval declined.")
+
+
+def execute_edit(root, session, before, key, policy):
+    if session["model"] != policy.model:
+        raise AdmissionError("Execution model must match the approved session pin.")
+    qualify(root, session, list(before))
+
+    def build(project, work, names, secret, *, initial):
+        return runtime.build(project, work, names, secret, initial=initial,
+                             context_mode=policy.context)
+
+    result = repository.run(root, session, before, key, builder=build)
+    # repository receipt persists runtime execution-control and candidate evidence;
+    # caller receives the selected policy separately for workflow linkage.
+    return {**result, "execution_policy": policy.receipt()}
