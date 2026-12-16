@@ -2,7 +2,7 @@
   "schema_version": 1,
   "plan_revision": "1.0",
   "as_of": "2026-12-16",
-  "approval": "PROPOSED_OPERATOR_REVIEW",
+  "approval": "OPERATOR_AUTHORIZED_EXECUTION",
   "plan": "MASTER-EXECUTION-PLAN.md",
   "status_authority": "This file; update with evidence at end of every work session",
   "current_branch": "repository-engineering-v1",
@@ -151,12 +151,13 @@
       "id": "M01.1",
       "deliverable": "Preserve exact commit object proof with tree/blob identity; revalidate complete binding when loading/exporting artifacts. Add negative tests for changed commit, modes, bytes, path conflicts and malformed manifests. Keep full commit identity independent of a mutable ref.",
       "depends_on": [],
-      "state": "READY",
+      "state": "IN_PROGRESS",
       "requirements_owned": [],
       "legacy_tasks_owned": [],
       "evidence": [],
       "blockers": [],
-      "external_gate": null
+      "external_gate": null,
+      "execution_base": "62793dc"
     },
     {
       "id": "M01.2",
@@ -2106,6 +2107,10 @@
       "revision": "1.0",
       "date": "2026-12-16",
       "reason": "Reconcile completed scoped evidence and fixed remaining plan after operator requested continuity; no source implementation change"
+    },
+    {
+      "date": "2026-12-16",
+      "reason": "Operator authorized starting work; M01.1 scoped implementation, no live inference. Plan revision unchanged."
     }
   ]
 }
