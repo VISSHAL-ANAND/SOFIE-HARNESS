@@ -25,3 +25,43 @@ CI commit 7aa95fabe83ba55ca8613fd5a44288022d46e9b8, [run 49763812341](https://gi
 ## Next work
 
 RE-02/03: qualify a clean general runtime and project environment, reuse pinned OpenCode native tool adapter, maintain resource and request accounting. Shell remains disabled in the existing product until disk/process/network and collector controls are qualified. RE-04: stopped-worker export and independent change-scope validation. RE-05/06: independent repository evaluator and artifact-backed promotion in the existing ledger. RE-07/08: real repository live acceptance then matched stock comparison. All remain pending. No new Docker or live capability claim. No operator commands needed for the RE-01 CI gate.
+
+## M01 — consolidated hardening sprint accepted (2026-12-16)
+
+Delivery followed the master execution plan and sequential gate order. No Codex or SOFIE inference used.
+
+| Item | Accepted implementation revision | CI evidence | Offline tests |
+|---|---|---|---:|
+| M01.1 | d445ac098fc47ca0d62434ca1baecc694318dbf2 | [49767470186](https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49767470186) | 117 |
+| M01.2 | 6687e66fe48401f4397c612399dafeed0ad5e702 | [49768292238](https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49768292238) | 127 |
+| M01.3 | e72c78ef4a5a2cb835ea1e45920d11d4c8c3bdf4 | [49768825404](https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49768825404) | 135 |
+| M01.4 | a4f3ad54610b92d832bb76cf547e5cf667cd3394 | [49769348087](https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49769348087) | 139 |
+
+All four listed CI runs passed; the final suite has zero failures, errors and skips. Historical W6 and RE-01 evidence remains scoped and unchanged.
+
+- M01.1: exact commit object proof and strict canonical v2 manifest restoration. Recapture older v1 manifests; commit metadata remains private outside the agent source directory.
+- M01.2: content-addressed immutable manifest identity, private cooperating-process local store, bounded no-follow reads, hash/mode/inventory verification, fsync and atomic publication, abandoned-stage cleanup and verified reuse. Corrupted published artifacts are not overwritten. Store retains artifacts; future ledger-aware retention/GC is required. Fault injection is not a physical power-loss test or malicious same-UID isolation.
+- M01.3: managed path exclusions, conservative credential pattern screening, opaque and unresolved LFS rejection, complete redacted source review and separate exact operation/model/policy-bound short-lived in-memory approval contract. It is not comprehensive secret detection and not an active repository inference path. Actual trusted admission integration remains M02.
+- M01.4: HEAD resolves once to immutable commit; optional one-step interactive publication avoids duplicate Git capture. Exact-hash artifact reuse verifies bytes without Git reread. Deadline and over-limit rejection tested.
+
+### Measured resource envelope
+
+CI run 49769348087, job 153323832368; Linux, Python 3.14.4, Git 2.56.1. Fresh Python process for each measured capture/publish/reload case. Wall times are measured per operation, not including repository generation; RSS is peak process memory, child peak separately. Single CI environment; synthetic compressible test is not a representative comparative benchmark.
+
+| Input | Files | Source bytes | Capture s | Publish s | Reload s | Python peak RSS KiB | Child peak RSS KiB |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Actual SOFIE repository at a4f3ad5 | 90 | 1202986 | 0.014 | 0.080 | 0.009 | 26312 | 23112 |
+| Exact synthetic ceiling | 10000 | 67108864 | 0.724 | 6.007 | 0.418 | 247896 | 100760 |
+
+Largest synthetic file 2097152 bytes. Exact ceiling PASS; 10001st empty committed file REJECTED_FILE_COUNT. Actual tree c3b809d69bf06aecba12c40bbadf2057f91e1500; actual manifest 2f55484ca4a432a55287570e0e3170ba8ad4b31b37439805b79704d27e61d4f0. Synthetic tree 140164cb319389c6734ce245cc7afd8e2782331c; synthetic manifest 0f15e1ee766c48b200063c2ac1436dfbf1dfef38eeb383477d841b9743d0fb0b. No inference. Keep memory headroom above observed peak; not evidence of all possible repository structures or workloads.
+
+### Local reproduction (optional, not an operator gate)
+
+From the development branch:
+```bash
+python3 sofie_acceptance.py --offline
+python3 sofie_snapshot_measure.py --commit "$(git rev-parse HEAD)"
+```
+Use `python3 sofie.py --project /path/to/repo repo inspect` for exact HEAD inventory. To review and publish in one invocation, add `--publish-to /path/to/private-store` (existing private directory, exact EXPORT digest confirmation). To reuse a verified artifact without Git recapture, use `repo export --artifact DIGEST --store PRIVATE_STORE --approve DIGEST --output-parent PRIVATE_STORE`. Use `repo disclosure --artifact DIGEST --store PRIVATE_STORE` for local review only. Local publication never grants model disclosure.
+
+M01 scope accepted; next M02.1 general isolated runtime/environment qualification. Native shell remains disabled until its isolation/storage/process/cleanup gates are verified. No change to formal G0–G7 or 70 full release verdicts. Master tracker determines delivery order.
