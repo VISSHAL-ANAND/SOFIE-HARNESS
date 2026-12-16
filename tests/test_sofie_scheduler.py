@@ -4,6 +4,9 @@ Builder and observation transport are local fixtures, not native SDK, Docker
 or live inference. No candidate code is executed by these offline tests.
 """
 import ast
+import contextlib
+import io
+import json
 import hashlib
 from pathlib import Path
 import tempfile
@@ -178,6 +181,47 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(row["charged"],8)
         self.assertEqual(len(wf.checkpoints(self.root,rid)),1)
         self.assert_host_unchanged()
+
+    def test_cli_status_invalidates_verified_evidence_after_source_drift(self):
+        rid=self.make()
+        self.run_chain(rid,self.builder([source(1,0),source(1,2)]))
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(sofie.main(["--project",str(self.root),"spec","workflow",rid]),0)
+        status=json.loads(out.getvalue())
+        self.assertEqual(status["correctness"],"PASS")
+        self.assertEqual(status["verified_tasks"],["T1","T2"])
+        (self.root/"app.py").write_text("# changed\n")
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(sofie.main(["--project",str(self.root),"spec","workflow",rid]),0)
+        status=json.loads(out.getvalue())
+        self.assertEqual(status["status"],"STALE")
+        self.assertEqual(status["correctness"],"UNKNOWN")
+        self.assertEqual(status["verified_tasks"],[])
+        self.assertEqual(status["historical_verified_tasks"],["T1","T2"])
+
+    def test_cli_invalid_manifest_blocks_before_credential_or_runtime(self):
+        self.manifest["checks"].pop()
+        path=self.root/"manifest.json"
+        path.write_text(json.dumps(self.manifest))
+        with patch.object(engine,"credential") as key,patch.object(engine,"preflight_workflow") as preflight:
+            with contextlib.redirect_stderr(io.StringIO()):
+                code=sofie.main(["--project",str(self.root),"spec","execute",self.sid,"--manifest",str(path)])
+            self.assertEqual(code,2)
+            key.assert_not_called()
+            preflight.assert_not_called()
+
+    def test_abandon_cannot_bypass_uncertain_reservation(self):
+        rid=self.make()
+        row=wf.inspect(self.root,rid)
+        wf.reserve(self.root,rid,"T1",row["head"],verifier.identity())
+        with self.assertRaises(wf.WorkflowError):
+            wf.abandon(self.root,rid)
+        wf.recover_inactive(self.root,rid)
+        with self.assertRaises(wf.WorkflowError):
+            wf.abandon(self.root,rid)
+        self.assertEqual(wf.inspect(self.root,rid)["charged"],8)
 
     def test_source_drift_during_verification_blocks_promotion(self):
         rid=self.make()
