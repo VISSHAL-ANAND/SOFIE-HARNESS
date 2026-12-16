@@ -8,12 +8,13 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import subprocess
 import sys
 import urllib.error
 import urllib.request
 import uuid
 
-VERSION = "0.1.0-dev"
+VERSION = "0.1.1-dev"
 SCHEMA = 1
 PIN = "d98c6c183c72d0f9aa66108721b2a27c04936df2"
 ENDPOINT = "https://llm.karunya.edu/v1/chat/completions"
@@ -268,6 +269,12 @@ def parser():
         one.add_argument("id")
     plan = sub.add_parser("plan", help="Request a proposed plan; no code execution")
     plan.add_argument("id", help="Existing local session ID")
+    build = sub.add_parser("build", help="Generate isolated candidate files; never apply or execute them")
+    build.add_argument("id", help="Existing local session ID")
+    build.add_argument("--file", action="append", required=True, help="Approved simple Python filename; repeat for each file")
+    mode = build.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--mock", action="store_true", help="Local native tool smoke, zero inference")
+    mode.add_argument("--live", action="store_true", help="Use authorized SOFIE model after confirmation")
     return p
 
 
@@ -281,8 +288,8 @@ def main(argv=None):
             return 0
         if args.command == "doctor":
             emit({"version": VERSION, "python": sys.version.split()[0], "state_schema": SCHEMA,
-                  "gateway": ENDPOINT, "runtime_pin": PIN, "runtime_execution": "NOT_CONNECTED",
-                  "mode": "LOCAL_PLANNING_PREVIEW", "network_probe": False})
+                  "gateway": ENDPOINT, "runtime_pin": PIN, "runtime_execution": "CANDIDATE_BUILDER_PREVIEW",
+                  "mode": "LOCAL_PREVIEW", "network_probe": False})
             return 0
         start = args.project.expanduser().resolve()
         if args.command == "init":
@@ -291,7 +298,7 @@ def main(argv=None):
         root = project_root(start)
         if args.command == "status":
             emit({"project": str(root), "version": VERSION, "sessions": len(sessions(root)),
-                  "coding_execution": "NOT_ENABLED", "verification": "NOT_IMPLEMENTED"})
+                  "coding_execution": "ISOLATED_CANDIDATE_PREVIEW", "verification": "NOT_IMPLEMENTED"})
         elif args.command == "session":
             if args.action == "new":
                 emit(get_session(root, create_session(root, args.task, args.model)))
@@ -302,6 +309,30 @@ def main(argv=None):
             else:
                 # Explicit operator recovery only; never silently replay a request.
                 emit(recover_session(root, args.id))
+        elif args.command == "build":
+            import sofie_runtime as runtime
+            row = get_session(root, args.id)
+            runtime.approved_files(args.file)
+            key = None
+            if args.live:
+                if not sys.stdin.isatty():
+                    raise SofieError("An interactive terminal is required for authorized live builds.")
+                print("SOFIE only; up to 8 requests, 1024 output tokens/request. Task text only; no host source uploaded.", file=sys.stderr)
+                if input("Confirm authorized access and quota [type YES]: ") != "YES":
+                    raise SofieError("Live build cancelled.")
+                import warnings
+                with warnings.catch_warnings():
+                    warnings.simplefilter("error", getpass.GetPassWarning)
+                    key = getpass.getpass("SOFIE API key (memory only): ").strip()
+                if not key or any(c in key for c in "\r\n"):
+                    raise SofieError("Invalid SOFIE credential.")
+            try:
+                with session_lock(root, args.id):
+                    receipt = runtime.build(root, row, args.file, key)
+                emit(receipt)
+                return 0 if receipt["status"] in ("MOCK_PASS", "CANDIDATE_READY") else 2
+            finally:
+                key = None
         elif args.command == "plan":
             row = get_session(root, args.id)
             if row["status"] not in ("PENDING", "FAILED", "INTERRUPTED"):
@@ -314,7 +345,7 @@ def main(argv=None):
             finally:
                 key = ""
         return 0
-    except (SofieError, OSError, sqlite3.Error) as exc:
+    except (SofieError, OSError, sqlite3.Error, ValueError, getpass.GetPassWarning, subprocess.SubprocessError) as exc:
         print("SOFIE: " + (str(exc) if isinstance(exc, SofieError) else type(exc).__name__), file=sys.stderr)
         return 2
     except KeyboardInterrupt:
