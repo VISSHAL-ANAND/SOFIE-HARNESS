@@ -4,6 +4,9 @@ Default: offline suite + actual retained-image native/verification controls.
 No real SOFIE API calls. Scratch project and private evidence are preserved.
 """
 import argparse
+import contextlib
+import hashlib
+import subprocess
 import io
 import json
 import os
@@ -18,7 +21,8 @@ HERE=Path(__file__).resolve().parent
 def offline():
     stream=io.StringIO()
     suite=unittest.defaultTestLoader.discover(str(HERE/"tests"),pattern="test_sofie*.py")
-    result=unittest.TextTestRunner(stream=stream,verbosity=1).run(suite)
+    with contextlib.redirect_stdout(stream),contextlib.redirect_stderr(stream):
+        result=unittest.TextTestRunner(stream=stream,verbosity=1).run(suite)
     if not result.wasSuccessful():
         print(stream.getvalue(),file=sys.stderr)
     return {"status":"PASS" if result.wasSuccessful() else "FAIL",
@@ -36,6 +40,8 @@ def isolated():
     scratch=Path(tempfile.mkdtemp(prefix="sofie-verified-acceptance-"))
     result={"status":"BLOCKED","scratch":str(scratch),"actual_upstream_attempts":0}
     try:
+        result["environment"]=verifier.identity()
+        result["acceptance_source_sha256"]=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
         sofie.init(scratch)
         sid=sofie.create_session(scratch,"Native scope acceptance fixture","sofie-code-0")
         session=sofie.get_session(scratch,sid)
@@ -59,7 +65,7 @@ def isolated():
         if rest["status"]!="PASS":
             return result
         result.update(status="PASS",stage="COMPLETE")
-    except (OSError,ValueError,KeyError,RuntimeError) as exc:
+    except (OSError,ValueError,KeyError,RuntimeError,subprocess.SubprocessError) as exc:
         result["error_type"]=type(exc).__name__
     finally:
         path=scratch/"acceptance.json"
@@ -80,8 +86,18 @@ def main(argv=None):
         if args.offline:
             report["status"]="PASS"
         else:
-            report["isolated"]=isolated()
-            report["status"]=report["isolated"]["status"]
+            details=isolated()
+            report["status"]=details["status"]
+            summary={k:details[k] for k in ("status","stage","receipt_path","actual_upstream_attempts","error_type") if k in details}
+            if "native_scope" in details:
+                summary["native_scope"]=details["native_scope"]
+            if "generic_verifier" in details:
+                control=details["generic_verifier"]
+                summary["generic_verifier"]={k:({p:control[k].get(p) for p in ("status","reason","transport","container_removed")}
+                    if k in ("positive","negative") else control[k]) for k in ("status","positive","negative") if k in control}
+            if "legacy_rest_regression" in details:
+                summary["legacy_rest_regression"]=details["legacy_rest_regression"]["status"]
+            report["isolated"]=summary
     print(json.dumps(report,indent=2))
     return 0 if report["status"]=="PASS" else 2
 
