@@ -38,6 +38,13 @@ class EngineeringTests(unittest.TestCase):
         self.assertFalse(result["checks"][4]["pass"])
         self.assertEqual(eng.verdict({"kind":"sofie_http_observations","ready":False,"rows":[]})["status"],"FAIL")
 
+    def test_single_file_logging_disables_compression(self):
+        args = list(eng.VERIFIER_LOG_ARGS)
+        self.assertEqual(args[:2], ["--log-driver", "local"])
+        self.assertEqual(args[2::2], ["--log-opt"] * 3)
+        options = dict(item.split("=", 1) for item in args[3::2])
+        self.assertEqual(options, {"max-size": "1m", "max-file": "1", "compress": "false"})
+
     def test_worker_compiles(self):
         compile(eng.WORKER,"<verification-worker>","exec")
 
