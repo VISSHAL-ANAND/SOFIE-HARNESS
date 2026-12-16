@@ -258,6 +258,7 @@ def docker_observe(files,calls):
     name="sofie-oracle-"+uuid.uuid4().hex
     result={"status":"UNKNOWN","reason":"WORKER_NOT_STARTED","container_removed":False}
     attempted=False
+    phase="INPUT"
     try:
         require(os.geteuid()!=0,"Run verifier as normal operator.")
         wf.snapshot_payload(files)
@@ -281,6 +282,7 @@ def docker_observe(files,calls):
             bounded_value(call["kwargs"])
         payload=wf.canonical({"files":files,"calls":calls}).encode()
         require(len(payload)<=MAX_INPUT,"Verifier input bound.")
+        phase="IMAGE_INSPECT"
         image=json.loads(subprocess.check_output(["docker","image","inspect",runtime.IMAGE],timeout=30))[0]
         require(image["Id"]==runtime.IMAGE,"Verifier image identity mismatch.")
         user=str(os.getuid())+":"+str(os.getgid())
@@ -294,17 +296,22 @@ def docker_observe(files,calls):
              "PATH=/opt/sofie-test-env/bin:/usr/bin:/bin","PYTHONDONTWRITEBYTECODE=1",
              PYTHON,"-I","-B","-c",WORKER.read_text()]
         attempted=True
+        phase="CREATE"
         subprocess.run(cmd,check=True,timeout=30,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        phase="ISOLATION_INSPECT"
         info=json.loads(subprocess.check_output(["docker","inspect",name],timeout=30))[0]
         require(isolated(info,user),"Verifier isolation mismatch.")
+        phase="ATTACH"
         raw=bounded_attach(name,payload)
+        phase="PARSE"
         data=strict_json(raw)
         fields(data,("kind","rows"))
         require(data["kind"]=="sofie_function_observations_v1" and type(data["rows"]) is list,
                 "Invalid observation envelope.")
         result={"status":"OK","rows":data["rows"]}
-    except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,subprocess.SubprocessError,RuntimeError):
-        result={"status":"UNKNOWN","reason":"ISOLATION_OR_OBSERVATION_ERROR"}
+    except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,subprocess.SubprocessError,RuntimeError) as exc:
+        result={"status":"UNKNOWN","reason":"ISOLATION_OR_OBSERVATION_ERROR",
+                "phase":phase,"error_type":type(exc).__name__}
     finally:
         if attempted:
             try:
@@ -316,7 +323,7 @@ def docker_observe(files,calls):
             # No create was attempted, so no new container requires cleanup.
             result["container_removed"]=True
         if not result["container_removed"]:
-            result={"status":"UNKNOWN","reason":"CLEANUP_UNCONFIRMED","container_removed":False}
+            result.update(status="UNKNOWN",reason="CLEANUP_UNCONFIRMED",container_removed=False)
         result["elapsed_ms"]=round((time.monotonic()-started)*1000,2)
     return result
 
@@ -403,6 +410,8 @@ def verify(files,manifest,view,task_ids,*,runner=docker_observe):
     try:
         transport=runner(files,[call for _,call in pairs])
         result["container_removed"]=isinstance(transport,dict) and transport.get("container_removed") is True
+        if isinstance(transport,dict):
+            result["transport"]={k:transport.get(k) for k in ("status","reason","phase","error_type","elapsed_ms")}
         rows=read_observations(pairs,transport)
         first_property_failure=None
         checks={}
