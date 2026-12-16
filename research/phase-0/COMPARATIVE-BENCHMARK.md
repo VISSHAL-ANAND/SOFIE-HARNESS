@@ -183,3 +183,27 @@ git pull origin main
 "$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/matched_cli_budget_probe.py
 ```
 No API key or rebuild. Source exact readback verified, runtime not yet executed. Multi-repo agent environment and live provider transport, security of remaining tool exposure, deployment identities, quota and benchmark authorization still gated.
+
+## EC-06b.5 operator acceptance — PASS
+
+Revision 558cde0, 2026-12-16. Four offline tests PASS; host and canonical worktree audit PASS (1828 entries, zero mismatches). Four fresh native fixtures on image sha256:2053673860dcda55e23245c21772a6479e8d1342b3f9e7ab85b2ceb50f11c785. All PASS, same canonical catalog hash 59a11720255ad74fe2b64220fb086a428d5f19b2da60c2d73126ba8cbb023935, matching prompt flags, same marker patch SHA-256 3a4c12ecd23ac6f0cbdedf2f75118767a9271338df05afcad711cba875905273, two completed native tools each, zero invalid requests, all admitted requests settled, cleanup true, zero upstream attempts.
+
+| Arm / cap | Run ID | Accepted | Denied | Worker elapsed ms | Stop trigger |
+|---|---|---:|---:|---:|---|
+| A / 3 | matched-cli-e301ef13d814400999ed6337f1f094e5 | 3 | 0 | 5189.70 | none |
+| B / 3 | matched-cli-c40f75a3a78643bf860ff2fd9cbb54c3 | 3 | 0 | 5227.45 | none |
+| A / 2 | matched-cli-2f7b96a706924acc8e9861cd0383a54f | 2 | 4 | 25150.58 | COMMON_DENIAL_WATCHDOG |
+| B / 2 | matched-cli-80bae59f0d484befb1f503e2971ab6b9 | 2 | 1 | 5508.05 | BUDGET_DENIAL |
+
+Cap-3 both CLI exit 0 and final marker seen. Cap-2 both SIGTERM, CLI exit 143, final response not seen, independently preserved patch. Worker elapsed reduction at cap 2 = (25150.58 - 5508.05)/25150.58 = 78.10%, absolute 19642.53 ms; denied continuation reduction 75% (4 to 1). At cap 3 B took 37.75 ms longer (~0.73%). One pair per cap, scripted local fixture, not repeated statistical evidence. A has a configured 20-second denial watchdog and B stops on first denial; elapsed reduction is conditional on this design. Same accepted requests and synthetic token counters in each pair; no measured reduction in billed tokens or accepted model calls. No official grading of marker as solution. The seven advertised tools are matched between arms, not qualified for arbitrary model execution. Source SHA-256 matched_cli_budget_probe.py 37eaa3229b2f8ab747f08ac8c4de394e9b813d82fee878f32dccb073087ab78c, execution_control.py 6f7a629bfbab7bd69878df6a21fc2af25f099dd7ceb0dcf4888ea59773f19870, stock_cli_tool_probe.py 900dbff0ac8f0839f194709d8e1614d81fe70aa200feec74104fc489ad096bf9. Eight checks PASS (four offline and four native). Operator-reported receipts, no assistant rerun. Live execution remains unauthorized.
+
+## EC-06b.6a — Pylint canonical source gate
+
+Implemented pylint_source_gate.py at a8170387187aa3150348d420dbb3be5ddb796302. Bind frozen candidate and prior Pylint evaluator receipt to exact agent input hash and both independent official report hashes; recheck verdicts and current official image identity. Fetch only the candidate's Pylint base commit by HTTPS in a temporary credential-free Git repository, with no checkout or reference solution access. Inspect read-only official image tracked Git metadata without mounts or network. Compare path/blob/type/mode metadata using accepted audit classifier; report counts only (no differing path samples or file contents). Explicit outcomes EXACT_TRACKED_TREE_MATCH, MODE_ONLY_REVIEW_REQUIRED or CONTENT_OR_STRUCTURE_REVIEW_REQUIRED. AUDIT_COMPLETE means metadata comparison completed, not that mismatches are approved or live worker is ready. This is not a raw on-disk worktree audit; untracked files, installed environment and image layers require separate review. No new image build, inference, agent launch, or holdout row access. Four offline tests authored, runtime pending. No implicit expansion of the historical SymPy mode-only exception to Pylint.
+
+Run:
+```bash
+git pull origin main
+"$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/pylint_source_gate.py
+```
+Requires network access to fetch the exact public Git base commit, not SOFIE credentials. Source exact GitHub readback verified. Next gate canonical source reconstruction and isolated native CLI worker on Pylint; also common provider transport and extra-tool restrictions before live execution. No performance claim or Phase 0 exit on this audit alone.
