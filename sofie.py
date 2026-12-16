@@ -273,9 +273,13 @@ def parser():
     repo = sub.add_parser("repo", help="Inspect and export exact committed repository snapshots")
     rp = repo.add_subparsers(dest="repo_action", required=True)
     inspect_repo = rp.add_parser("inspect", help="Show commit-bound source inventory; no source disclosure")
-    inspect_repo.add_argument("--commit", required=True, help="Full Git commit object ID")
-    export_repo = rp.add_parser("export", help="Export approved committed bytes into a private directory")
-    export_repo.add_argument("--commit", required=True)
+    inspect_repo.add_argument("--commit", help="Full Git commit object ID; default resolves HEAD once")
+    inspect_repo.add_argument("--publish-to", type=Path, help="Review then explicitly approve private publication in the same invocation")
+    export_repo = rp.add_parser("export", help="Export approved committed bytes or reuse a verified local artifact")
+    repo_source = export_repo.add_mutually_exclusive_group(required=True)
+    repo_source.add_argument("--commit")
+    repo_source.add_argument("--artifact", help="Existing immutable artifact SHA-256; avoids reading Git again")
+    export_repo.add_argument("--store", type=Path, help="Private source store for --artifact")
     export_repo.add_argument("--approve", required=True, help="Exact manifest SHA-256 from repo inspect")
     export_repo.add_argument("--output-parent", required=True, type=Path, help="Existing private output directory")
     disclosure = rp.add_parser("disclosure", help="Review exact private artifact and disclosure policy; no inference")
@@ -433,12 +437,36 @@ def main(argv=None):
                 report = disclosure.review(captured,args.model,args.operation or uuid.uuid4().hex,args.exclude)
                 emit(report)
                 return 0 if report["status"]=="SCREEN_CLEAR" else 2
-            captured = snapshot.capture(start,args.commit)
             if args.repo_action=="inspect":
-                emit({"status":"INSPECTED","manifest_sha256":captured.digest(),"manifest":captured.manifest(),
-                      "project_modified":False,"model_inference":False,
-                      "disclosure_authorized":False,"scope":"committed bytes only; review for secrets"})
+                if args.publish_to and not sys.stdin.isatty():
+                    raise SofieError("An interactive terminal is required for inspect and publish.")
+                commit = args.commit if args.commit is not None else snapshot.resolve_head(start)
+                captured = snapshot.capture(start,commit)
+                report={"status":"INSPECTED","manifest_sha256":captured.digest(),"manifest":captured.manifest(),
+                        "project_modified":False,"model_inference":False,"disclosure_authorized":False,
+                        "scope":"committed bytes only; review for secrets"}
+                if args.publish_to:
+                    print(json.dumps(report,indent=2,ensure_ascii=False),file=sys.stderr)
+                    expected="EXPORT "+captured.digest()
+                    print("Approve private local publication only. Type "+expected,file=sys.stderr)
+                    try:
+                        confirmation=input()
+                    except EOFError:
+                        raise SofieError("Local publication cancelled.")
+                    if confirmation!=expected:
+                        raise SofieError("Local publication cancelled.")
+                    report["artifact"]=snapshot.export(captured,args.publish_to.expanduser(),captured.digest())
+                emit(report)
             else:
+                if args.artifact:
+                    import sofie_artifacts as artifacts
+                    if not args.store or args.approve!=args.artifact:
+                        raise SofieError("Artifact reuse requires its private store and matching approval digest.")
+                    captured=artifacts.load(args.store.expanduser(),args.artifact)
+                else:
+                    if args.store:
+                        raise SofieError("--store applies only to --artifact.")
+                    captured=snapshot.capture(start,args.commit)
                 emit(snapshot.export(captured,args.output_parent.expanduser(),args.approve))
             return 0
         if args.command == "init":
