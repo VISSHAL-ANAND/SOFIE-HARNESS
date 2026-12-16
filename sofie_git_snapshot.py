@@ -11,9 +11,7 @@ import os
 from pathlib import Path
 import re
 import select
-import stat
 import subprocess
-import tempfile
 import time
 
 MAX_FILES=10000
@@ -419,38 +417,6 @@ def restore(manifest_bytes,commit_object,files,approved_digest):
 
 
 def export(snapshot,parent,approved_digest):
-    """Materialize a private source-only snapshot after exact manifest approval.
-
-    Parent must be operator-owned and private. Only a newly created directory is
-    written. This is preparation, not a live runtime or workflow checkpoint.
-    """
-    validate_snapshot(snapshot)
-    require(approved_digest==snapshot.digest(),"Exact snapshot manifest approval required.")
-    parent=Path(parent)
-    st=parent.lstat()
-    require(stat.S_ISDIR(st.st_mode) and st.st_uid==os.getuid() and not st.st_mode&0o077,
-            "Export parent must be a private operator-owned directory.")
-    folder=Path(tempfile.mkdtemp(prefix="repo-",dir=parent))
-    try:
-        source=folder/"source"
-        source.mkdir(mode=0o700)
-        for entry in snapshot.entries:
-            dest=source/entry.path
-            dest.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
-            with dest.open("xb") as stream:
-                stream.write(entry.data)
-            dest.chmod(0o700 if entry.mode=="100755" else 0o600)
-        manifest=snapshot.manifest()
-        (folder/"manifest.json").write_bytes(canonical(manifest)+b"\n")
-        (folder/"manifest.json").chmod(0o600)
-        # Keep commit metadata outside the source-only worker input.
-        (folder/"commit.object").write_bytes(snapshot.commit_object)
-        (folder/"commit.object").chmod(0o600)
-        return {"status":"EXPORTED","directory":str(folder),"source":str(source),
-                "manifest_sha256":approved_digest,"files":manifest["files"],"bytes":manifest["bytes"],
-                "commit":snapshot.commit,"tree":snapshot.tree,"project_modified":False}
-    except BaseException:
-        # New private directory only; never remove the source repository.
-        import shutil
-        shutil.rmtree(folder)
-        raise
+    """Publish a private, verified, content-addressed snapshot."""
+    from sofie_artifacts import publish
+    return publish(snapshot,parent,approved_digest)
