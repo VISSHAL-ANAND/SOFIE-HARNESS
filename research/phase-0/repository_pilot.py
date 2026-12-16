@@ -356,7 +356,8 @@ def worker_diagnostics(name):
             continue
         if row.get("kind") == "repository_container":
             evidence["container_check"] = {k: row.get(k) for k in
-                                           ("status", "uid", "network", "base_commit", "base_tree")}
+                                           ("status", "uid", "network", "base_commit", "base_tree",
+                                            "official_image_head", "official_image_tree")}
         elif row.get("kind") == "repository_catalog":
             evidence["catalog_calls"] += 1
         elif row.get("kind") == "repository_sdk":
