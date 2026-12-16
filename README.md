@@ -55,3 +55,7 @@ See the [master project plan and specification (draft)](docs/spec/README.md), [P
 `python3 sofie.py --project /path/to/project edit "Describe the required change" --file src/app.py`
 
 Explicitly approve selected existing source bytes before SOFIE inference. Produces a reviewable diff and hash-bound evidence; does not apply edits or execute generated code. See [Phase 1](docs/phase-1/README.md) for supported files, limits and remaining verification work.
+
+## SOFIE 0.2.0-dev — specification workflow
+
+The application service now shares admission and native runtime policy across editing and specification tasks. Generate a structured proposal with an approved SOFIE alias, validate traceability, approve an exact revision, and execute a dependency-free approved task for review. Use `sofie.py spec --help` for commands. Conservative duplicate-read context projection is opt-in via `--compact-context` on edit/spec run; default is verbatim. See [Phase 1 delivery ledger](docs/phase-1/README.md) for evidence, limits and the consolidated acceptance command. Review-ready is not verified; generic independent tests and dependency scheduling remain open.
