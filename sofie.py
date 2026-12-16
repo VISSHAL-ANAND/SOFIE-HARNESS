@@ -15,7 +15,7 @@ import urllib.request
 import uuid
 
 VERSION = "0.2.0-dev"
-SCHEMA = 2
+SCHEMA = 3
 PIN = "d98c6c183c72d0f9aa66108721b2a27c04936df2"
 ENDPOINT = "https://llm.karunya.edu/v1/chat/completions"
 MODELS = ("sofie-code-0", "sofie-think-0")
@@ -75,7 +75,7 @@ def database(root):
     db.row_factory = sqlite3.Row
     try:
         version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version == 1:
+        if version in (1, 2):
             from sofie_workflow import migrate
             migrate(db)
         elif version != SCHEMA:
