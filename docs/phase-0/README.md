@@ -9,7 +9,7 @@ Started: 2026-12-15. Status: IN PROGRESS. Scope: research, isolated experiments 
 | P0.1 | OpenCode source audit | Immutable revision, call graph, extension contracts, licensing, security boundaries, runnable smoke test | Started |
 | P0.2 | Kiro capability mapping | All seven required groups mapped to reuse/extend/build; observable acceptance scenarios | Pending |
 | P0.3 | Related work | Primary sources, comparison, hypotheses and limitations; no unverified novelty claims | Pending |
-| P0.4 | SOFIE model qualification | Authorized endpoint inventory, protocol and capability probes, context limits, quantization, throughput, error and tool-call rates | [Initial runner implemented, 4/4 offline tests PASS](../../research/phase-0/SOFIE-QUALIFICATION.md); authorized live pilot and full inventory pending |
+| P0.4 | SOFIE model qualification | Authorized endpoint inventory, protocol and capability probes, context limits, quantization, throughput, error and tool-call rates | [Initial live smoke PASS: CODE 4/4, THINK 4/4; offline 4/4](../../research/phase-0/SOFIE-QUALIFICATION.md); full inventory, repeated trials and remaining qualification pending |
 | P0.5 | Baseline | Pinned unmodified OpenCode, same approved SOFIE models, locked task set and independent tests, repeated measurements | Pending P0.4 |
 | P0.6 | Architecture decision | Plugin vs embedded SDK vs minimal fork tested with executable prototypes; maintenance and security tradeoffs | Pending |
 | P0.7 | Master spec | Requirement IDs, analysis, design, task DAG, threat model, acceptance criteria, traceability and review | [Draft authored](../spec/README.md); approval pending P0.1–P0.6 |
