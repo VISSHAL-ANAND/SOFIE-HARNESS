@@ -80,9 +80,13 @@ class Relay(socketserver.ThreadingUnixStreamServer):
     daemon_threads = True
     block_on_close = False
 
-    def __init__(self, path, model, key):
+    def __init__(self, path, model, key, *, prepare_request=prepare, max_requests=MAX_REQUESTS,
+                 validate_response=None):
         self.model = model
         self.key = key
+        self.prepare_request = prepare_request
+        self.max_requests = max_requests
+        self.validate_response = validate_response
         self.count = 0
         self.success = 0
         self.rejected = 0
@@ -128,11 +132,11 @@ class Handler(BaseHTTPRequestHandler):
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= MAX_INPUT:
                 raise ValueError("size")
-            body = prepare(self.rfile.read(size), self.server.model)
+            body = self.server.prepare_request(self.rfile.read(size), self.server.model)
         except (ValueError, TypeError, OSError):
             return self.reject(400)
         with self.server.lock:
-            if self.server.count >= MAX_REQUESTS:
+            if self.server.count >= self.server.max_requests:
                 index = None
             else:
                 self.server.count += 1
@@ -153,6 +157,8 @@ class Handler(BaseHTTPRequestHandler):
                 raw = response.read(MAX_RESPONSE + 1)
                 if len(raw) > MAX_RESPONSE or not response_identity(raw, body["stream"], self.server.model):
                     raise ValueError("response bound or identity")
+                if self.server.validate_response is not None:
+                    self.server.validate_response(raw, body["stream"])
             with self.server.lock:
                 self.server.success += 1
                 if roles[-1] == "tool":
