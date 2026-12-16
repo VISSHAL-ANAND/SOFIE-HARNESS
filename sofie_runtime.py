@@ -1,0 +1,263 @@
+"""Phase 1 candidate builder. No host project contents or generated code execution."""
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tarfile
+import tempfile
+import threading
+import uuid
+from email.message import Message
+
+HERE = Path(__file__).resolve().parent
+# Reuse the qualified bounded protocol implementation, not benchmark orchestration.
+sys.path.insert(0, str(HERE / "research" / "phase-0"))
+import coding_pilot as protocol
+import live_sdk_relay as transport
+
+IMAGE = "sha256:2053673860dcda55e23245c21772a6479e8d1342b3f9e7ab85b2ceb50f11c785"
+WORKSPACE = "/tmp/sofie-product"
+ADAPTER = "/opt/opencode/packages/sdk/test/sofie-product.ts"
+CAP = 8
+MAX_FILE = 8192
+MARKER = "# SOFIE_NATIVE_PRODUCT_FIXTURE\n"
+
+
+def approved_files(files):
+    if (not 1 <= len(files) <= 5 or len(set(files)) != len(files)
+            or any(not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,47}\.py", f) for f in files)):
+        raise ValueError("Select one to five distinct simple Python filenames.")
+    return list(files)
+
+
+def output_file(raw, name):
+    # Never extract an arbitrary worker archive to the host.
+    if len(raw) > 65536:
+        raise ValueError("candidate archive exceeds bound")
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as tf:
+        members = tf.getmembers()
+        if len(members) != 1:
+            raise ValueError("unexpected candidate archive")
+        m = members[0]
+        if m.name != name or not m.isfile() or not 0 <= m.size <= MAX_FILE:
+            raise ValueError("unsafe candidate entry")
+        data = tf.extractfile(m).read(MAX_FILE + 1)
+        if len(data) != m.size or b"\0" in data:
+            raise ValueError("invalid candidate content")
+        data.decode("utf-8")
+        return data
+
+
+class Mock:
+    def __init__(self, model, filename):
+        self.model, self.filename = model, filename
+        self.step = 0
+
+    def open(self, request, timeout=None):
+        body = json.loads(request.data)
+        feedback = [m for m in body["messages"] if m["role"] == "tool"]
+        step = self.step
+        self.step += 1
+        if body["model"] != self.model or len(feedback) != step or step > 2:
+            raise ValueError("preflight fixture mismatch")
+        if step == 2 and "SOFIE_NATIVE_PRODUCT_FIXTURE" not in json.dumps(feedback[-1]):
+            raise ValueError("preflight fixture mismatch")
+        message = {"role": "assistant", "content": "Candidate ready"}
+        finish = "stop"
+        if step < 2:
+            name = "write" if step == 0 else "read"
+            args = {"path": self.filename}
+            if step == 0:
+                args["content"] = MARKER
+            call = {"id": "product_fixture_" + str(step), "type": "function",
+                    "function": {"name": name, "arguments": json.dumps(args)}}
+            if body["stream"]:
+                call["index"] = 0
+            message = {"role": "assistant", "content": None, "tool_calls": [call]}
+            finish = "tool_calls"
+        base = {"id": "fixture_" + str(step), "model": self.model, "created": 1}
+        if body["stream"]:
+            items = [{**base, "object": "chat.completion.chunk",
+                      "choices": [{"index": 0, "delta": message, "finish_reason": None}]},
+                     {**base, "object": "chat.completion.chunk",
+                      "choices": [{"index": 0, "delta": {}, "finish_reason": finish}]}]
+            raw = b"".join(b"data: " + json.dumps(item).encode() + b"\n\n" for item in items) + b"data: [DONE]\n\n"
+            mime = "text/event-stream"
+        else:
+            raw = json.dumps({**base, "object": "chat.completion",
+                "choices": [{"index": 0, "message": message, "finish_reason": finish}]}).encode()
+            mime = "application/json"
+        response = io.BytesIO(raw)
+        response.headers = Message()
+        response.headers["Content-Type"] = mime
+        return response
+
+
+BOOT = r"""
+import json, os, pathlib, sys
+assert os.geteuid() != 0
+status = dict(line.split(':',1) for line in pathlib.Path('/proc/self/status').read_text().splitlines() if ':' in line)
+assert int(status['CapEff'].strip(),16) == 0 and status['NoNewPrivs'].strip() == '1'
+assert set(os.listdir('/sys/class/net')) == {'lo'}
+assert not pathlib.Path('/var/run/docker.sock').exists()
+assert not pathlib.Path('/run/docker.sock').exists()
+assert not any(k in os.environ for k in ('SOFIE_API_KEY','OPENAI_API_KEY','HF_TOKEN','GITHUB_TOKEN'))
+root = pathlib.Path('/tmp/sofie-product')
+root.mkdir(mode=0o700)
+data = json.loads(pathlib.Path('/relay/input.json').read_text())
+for name in data['files']:
+    (root / name).write_text('')
+os.chdir('/opt/opencode/packages/sdk')
+os.execv('/usr/local/bin/bun', ['/usr/local/bin/bun','run',
+    '/opt/opencode/packages/sdk/test/sofie-product.ts','/relay/api.sock',sys.argv[1],
+    str(root),'/relay/input.json'])
+"""
+
+
+def assert_isolation(info, relay, adapter):
+    hc = info["HostConfig"]
+    expected = {"/relay": relay.resolve(), ADAPTER: adapter.resolve()}
+    mounts = info["Mounts"]
+    if (hc["NetworkMode"] != "none" or hc["Privileged"]
+            or "ALL" not in (hc.get("CapDrop") or []) or hc.get("Devices")
+            or hc.get("PidMode") not in ("", "private") or hc.get("IpcMode") != "private"
+            or not any(str(x).startswith("no-new-privileges") for x in hc.get("SecurityOpt", []))
+            or info["Config"]["User"] != str(os.getuid()) + ":" + str(os.getgid())
+            or hc["Memory"] != 5 * 1024**3 or hc["PidsLimit"] != 256
+            or hc["NanoCpus"] != 2_000_000_000 or len(mounts) != 2
+            or any(m["RW"] or expected.get(m["Destination"]) != Path(m["Source"]).resolve()
+                   for m in mounts)):
+        raise ValueError("worker isolation mismatch")
+
+
+def copy_candidate(name, filename):
+    proc = subprocess.Popen(["timeout", "20s", "docker", "cp", name + ":" + WORKSPACE + "/" + filename, "-"],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        raw = proc.stdout.read(65537)
+        if len(raw) > 65536 or proc.wait(timeout=5):
+            raise ValueError("candidate export failed")
+        return output_file(raw, filename)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+
+
+def build(root, session, files, key=None):
+    files = approved_files(files)
+    mock = key is None
+    if os.geteuid() == 0:
+        raise ValueError("Run as a normal user.")
+    # Hard-coded local image identity, no pulls or Docker builds.
+    info = json.loads(subprocess.check_output(["docker", "image", "inspect", IMAGE], timeout=30))[0]
+    if info["Id"] != IMAGE or info["Os"] != "linux" or info["Architecture"] != "amd64":
+        raise ValueError("Qualified local runtime image required.")
+    if session["model"] not in protocol.MODELS:
+        raise ValueError("Unapproved model.")
+    adapter = HERE / "runtime" / "product_agent.ts"
+    state = root / ".sofie" / "builds"
+    state.mkdir(mode=0o700, exist_ok=True)
+    if state.is_symlink() or state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
+        raise ValueError("Invalid build state.")
+    rid = uuid.uuid4().hex
+    directory = state / rid
+    directory.mkdir(mode=0o700)
+    name = "sofie-product-" + rid
+    receipt = {"build_id": rid, "session_id": session["id"], "mode": "MOCK" if mock else "LIVE",
+               "status": "FAILED_OR_UNKNOWN", "correctness": "UNKNOWN", "image": IMAGE,
+               "model": session["model"], "files": files, "actual_upstream_attempts": 0,
+               "max_requests": CAP, "adapter_sha256": hashlib.sha256(adapter.read_bytes()).hexdigest()}
+    created = False
+    try:
+        with tempfile.TemporaryDirectory(prefix="sofie-product-") as tmp:
+            relay_path = Path(tmp)
+            (relay_path / "input.json").write_text(json.dumps({
+                "prompt": "Write and read the harmless fixture marker." if mock else session["task"],
+                "files": files}))
+            sock = relay_path / "api.sock"
+            with transport.Relay(str(sock), session["model"], "mock-only" if mock else key,
+                prepare_request=protocol.prepare, max_requests=CAP,
+                validate_response=lambda raw, stream: protocol.validate_response(raw, stream, Path(WORKSPACE), files)) as relay:
+                if mock:
+                    relay.opener = Mock(session["model"], files[0])
+                sock.chmod(0o600)
+                thread = threading.Thread(target=relay.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    cmd = ["docker", "create", "--name", name, "--network", "none",
+                           "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                           "--pids-limit", "256", "--memory", "5g", "--memory-swap", "5g", "--cpus", "2",
+                           "--user", str(os.getuid()) + ":" + str(os.getgid()), "--init", "--ipc", "private",
+                           "--log-driver", "local", "--log-opt", "max-size=10m", "--log-opt", "max-file=2",
+                           "--mount", "type=bind,source=" + str(relay_path) + ",target=/relay,readonly",
+                           "--mount", "type=bind,source=" + str(adapter) + ",target=" + ADAPTER + ",readonly",
+                           "--entrypoint", "/usr/bin/env", IMAGE, "-i", "HOME=/home/sofie-agent",
+                           "PATH=/opt/sofie-test-env/bin:/usr/local/bin:/usr/bin:/bin", "CI=1",
+                           "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "PYTHONDONTWRITEBYTECODE=1",
+                           "/opt/sofie-test-env/bin/python", "-c", BOOT, session["model"]]
+                    subprocess.run(cmd, check=True, timeout=30, stdout=subprocess.DEVNULL)
+                    created = True
+                    inspect = json.loads(subprocess.check_output(["docker", "inspect", name], timeout=30))[0]
+                    assert_isolation(inspect, relay_path, adapter)
+                    with (directory / "worker.log").open("wb") as log:
+                        result = subprocess.run(["docker", "start", "-a", name], stdout=log, stderr=subprocess.STDOUT,
+                                                timeout=180, check=False)
+                    receipt["worker_exit"] = result.returncode
+                finally:
+                    relay.shutdown()
+                    thread.join(timeout=5)
+                    relay.key = ""
+                    with relay.lock:
+                        receipt.update(requests=relay.count, accepted=relay.success,
+                                       rejected=relay.rejected, request_receipts=list(relay.receipts),
+                                       actual_upstream_attempts=0 if mock else relay.count)
+        if subprocess.check_output(["docker", "inspect", "--format", "{{.State.Running}}", name],
+                                   timeout=30).strip() != b"false":
+            raise ValueError("worker still running")
+        with (directory / "worker.log").open("rb") as log:
+            raw = log.read(1_000_001)
+        if len(raw) > 1_000_000:
+            raise ValueError("worker log exceeds bound")
+        rows = []
+        for line in raw.splitlines():
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict) and row.get("kind") == "coding_sdk":
+                rows.append(row)
+        if (receipt["worker_exit"] != 0 or len(rows) != 1 or rows[0].get("status") != "COMPLETED"
+                or rows[0].get("toolFailures") != 0 or receipt["requests"] != receipt["accepted"]
+                or receipt["rejected"] or receipt["requests"] < 1):
+            raise ValueError("native agent did not complete; inspect private worker.log")
+        receipt["native_summary"] = rows[0]
+        candidates = {f: copy_candidate(name, f) for f in files}
+        if mock and (receipt["requests"] != 3 or candidates[files[0]] != MARKER.encode()
+                     or any(candidates[f] for f in files[1:])):
+            raise ValueError("native mock artifact mismatch")
+        if not mock and any(not data.strip() for data in candidates.values()):
+            raise ValueError("one or more approved output files are empty")
+        out = directory / "candidate"
+        out.mkdir(mode=0o700)
+        receipt["artifacts"] = {}
+        for f, data in candidates.items():
+            (out / f).write_bytes(data)
+            receipt["artifacts"][f] = hashlib.sha256(data).hexdigest()
+        receipt["status"] = "MOCK_PASS" if mock else "CANDIDATE_READY"
+        receipt["candidate_directory"] = str(out)
+    except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError, tarfile.TarError) as exc:
+        receipt["error_type"] = type(exc).__name__
+        receipt["diagnostic"] = str(exc) if isinstance(exc, ValueError) else "Runtime operation failed."
+    finally:
+        receipt["container_removed"] = not created or subprocess.run(["docker", "rm", "-f", name],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode == 0
+        if not receipt["container_removed"]:
+            receipt["status"] = "FAILED_OR_UNKNOWN"
+        receipt["receipt_path"] = str(directory / "receipt.json")
+        (directory / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    return receipt
