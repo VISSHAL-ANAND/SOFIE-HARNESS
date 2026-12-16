@@ -48,6 +48,19 @@ emit(json.dumps(row,ensure_ascii=False,allow_nan=False,separators=(',',':')))
 """
 
 
+def strict_json(raw):
+    def unique(pairs):
+        result={}
+        for key,value in pairs:
+            if key in result:
+                raise ValueError("Duplicate key")
+            result[key]=value
+        return result
+    def invalid(_):
+        raise ValueError("Nonfinite JSON")
+    return json.loads(raw,object_pairs_hook=unique,parse_constant=invalid)
+
+
 def validate_environment():
     status=dict(line.split(":",1) for line in Path("/proc/self/status").read_text().splitlines() if ":" in line)
     if (os.geteuid()==0 or int(status["CapEff"].strip(),16)!=0 or status["NoNewPrivs"].strip()!="1"
@@ -82,7 +95,7 @@ def invoke(files,call,args):
                 raw=output.read(MAX_RESULT+1)
             if proc.returncode!=0 or len(raw)>MAX_RESULT:
                 return {"kind":"unknown"}
-            row=json.loads(raw)
+            row=strict_json(raw)
             if not isinstance(row,dict):
                 return {"kind":"unknown"}
             if set(row)=={"kind","value"} and row["kind"]=="value":
@@ -114,7 +127,7 @@ def main():
     raw=sys.stdin.buffer.read(MAX_INPUT+1)
     if len(raw)>MAX_INPUT:
         return 2
-    data=json.loads(raw)
+    data=strict_json(raw)
     if set(data)!={"files","calls"} or not 1<=len(data["calls"])<=MAX_CALLS:
         return 2
     rows=[]
