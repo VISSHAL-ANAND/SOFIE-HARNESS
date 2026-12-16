@@ -24,7 +24,7 @@ try {
     providers: { "sofie-live": {
       package: "@opencode/ai/providers/openai-compatible",
       settings: { baseURL, apiKey: "relay-placeholder" },
-      models: { [modelID]: { capabilities: { tools: true }, limit: { output: 1024 } } },
+      models: { [modelID]: { capabilities: { tools: true }, limit: { output: 4096 } } },
     } },
     experimental: { full_codemode: false, codemode_agents: false, machine_relays: false },
   }))
@@ -83,7 +83,7 @@ try {
   const session = await sdk.sessions.create({ location: { directory: workspace }, model,
     title: "SOFIE product build", agent: "build", permissions })
   await sdk.sessions.prompt({ sessionID: session.id, text: fixture.prompt +
-    "\nUse native read, edit or write tools to produce the explicitly approved files: " + fixture.files.join(", ") + ". Use relative file names. No shell, network or additional files. Do not run the code. The output is an unverified candidate for review. Finish when done." })
+    "\nUse native read, edit or write tools to produce the explicitly approved files: " + fixture.files.join(", ") + ". Use relative file names. Write or edit one file per tool call; keep code compact and avoid verbose prose before tool calls. No shell, network or additional files. Do not run the code. The output is an unverified candidate for review. Finish when done." })
   let finished = false
   for await (const event of sdk.experimental.session.log({ sessionID: session.id, follow: true })) {
     if (event.type === "session.tool.input.started") {
