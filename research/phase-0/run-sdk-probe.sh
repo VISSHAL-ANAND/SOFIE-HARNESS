@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run only in a disposable Linux development environment. No live model credentials.
+# Run only in a disposable Linux development environment. Live mode uses an external credential relay.
 set -euo pipefail
 pin=d98c6c183c72d0f9aa66108721b2a27c04936df2
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -10,6 +10,13 @@ done
 # Explicit opt-in for hosts that prohibit unprivileged user namespaces.
 mode=unprivileged
 if [[ ${1:-} == --sudo-net ]]; then mode=sudo; shift; fi
+live=0
+if [[ ${1:-} == --live ]]; then
+  [[ $mode == sudo && $# == 4 ]] || { echo "BLOCKED: use live_sdk_relay.py for authorized live tests" >&2; exit 2; }
+  live=1; relay_socket=$2; live_model=$3; shift 3
+  [[ -S "$relay_socket" ]] || { echo "BLOCKED: missing relay socket" >&2; exit 2; }
+  [[ $live_model == sofie-code-0 || $live_model == sofie-think-0 ]] || { echo "BLOCKED: unapproved model" >&2; exit 2; }
+fi
 [[ $# -le 1 ]] || { echo "Usage: $0 [--sudo-net] [clean-opencode-checkout]" >&2; exit 2; }
 (( EUID != 0 )) || { echo "BLOCKED: run this script as your normal user, not root" >&2; exit 2; }
 caller_uid=$(id -u)
@@ -58,6 +65,7 @@ run_isolated /bin/bash -euo pipefail -c '
 ' bash "$mode" "$caller_uid" "$caller_gid" || { echo "BLOCKED: isolated network or privilege-drop preflight failed" >&2; exit 2; }
 checkout=${1:-"$work/opencode"}
 if [[ ! -e "$checkout" ]]; then
+  (( live == 0 )) || { echo "BLOCKED: live tests require existing pinned checkout" >&2; exit 2; }
   env -i PATH="$PATH" HOME="$work/home" GIT_TERMINAL_PROMPT=0 git clone --depth 1 --branch v2.5.1 --single-branch https://github.com/anomalyco/opencode.git "$checkout"
 fi
 checkout=$(cd -- "$checkout" && pwd)
@@ -72,6 +80,7 @@ install_identity="$pin:bun-$(bun --version)"
 if [[ -f "$install_marker" && -d "$checkout/node_modules" && $(cat "$install_marker") == "$install_identity" ]]; then
   echo "Reusing previously installed research dependencies"
 else
+  (( live == 0 )) || { echo "BLOCKED: live tests require successful locked dependency installation" >&2; exit 2; }
   # Keep only the package cache across attempts, not credentials or user config.
   cache_dir="$(git -C "$checkout" rev-parse --absolute-git-dir)/sofie-bun-cache"
   mkdir -p -- "$cache_dir"
@@ -91,6 +100,16 @@ else
   printf '%s\n' "$install_identity" > "$install_marker"
 fi
 probe=$(mktemp --suffix=.ts "$checkout/packages/sdk/test/sofie-probe-XXXXXX")
+if (( live )); then
+  cp -- "$root/research/phase-0/live_sdk_probe.ts" "$probe"
+  # No real API key is passed into this namespace. The pathname Unix socket is
+  # the sole intended inference route; the outer relay enforces upstream limits.
+  run_isolated /bin/bash -euo pipefail -c '
+    cd "$1/packages/sdk"
+    timeout --kill-after=10s 180s bun run "$2" "$3" "$4"
+  ' bash "$checkout" "$probe" "$relay_socket" "$live_model"
+  exit 0
+fi
 cp -- "$root/research/phase-0/sdk_probe.ts" "$probe"
 # Only loopback is available inside the namespace. The host environment is cleared.
 run_isolated /bin/bash -euo pipefail -c '
