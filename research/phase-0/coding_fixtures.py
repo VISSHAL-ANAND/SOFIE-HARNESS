@@ -112,7 +112,7 @@ def parse_function(source, name, parameters):
             or args.vararg or args.kwarg or args.defaults or args.kw_defaults
             or any(a.annotation for a in args.args)):
         raise ValueError("signature")
-    if len(fn.body) != 1 or not isinstance(fn.body[0], ast.Return):
+    if len(fn.body) != 1 or not isinstance(fn.body[0], ast.Return) or fn.body[0].value is None:
         raise ValueError("single return required")
     # Validate every node, including unreachable branches. No dynamic name lookups.
     allowed = (ast.Expression, ast.Constant, ast.Name, ast.Load, ast.BinOp, ast.UnaryOp,
@@ -189,6 +189,9 @@ class Tests(unittest.TestCase):
                        "def clamp(value, low, high):\n    return value if True else value.__class__",
                        "def clamp(value, low, high):\n    return 2 ** 100000"):
             self.assertEqual(evaluate("B01", {"limits.py": source})["status"], "FAIL")
+
+    def test_bare_return(self):
+        self.assertEqual(evaluate("B01", {"limits.py": "def clamp(value, low, high):\n    return"})["status"], "FAIL")
 
     def test_missing_file(self):
         self.assertEqual(evaluate("B03", {"pricing.py": ""})["status"], "FAIL")
