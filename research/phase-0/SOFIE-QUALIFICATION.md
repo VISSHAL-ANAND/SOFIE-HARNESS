@@ -52,3 +52,33 @@ Operator-reported terminal output, not independently rerun by the reviewing assi
 Both stream checks observed DONE and stop; both tool calls passed exact name, typed arguments and tool_calls finish; both feedback calls passed exact expected answer and stop. Aggregate request durations: CODE 3313.88 ms, THINK 4120.66 ms. Known nonstreaming token sums: CODE 742, THINK 830; streaming usage absent, so complete token totals and throughput are not known. Single-trial latency is exploratory, confounded by load, output length and order. No model ranking or harness improvement claim. The private reports remain with the operator; no credentials, raw prompts or responses committed.
 
 Next diagnostic: if authorized quota permits, four additional repetitions per model at the same 512 output-token cap (up to 16 requests per model), retaining all trials. Example: python3 research/phase-0/qualify_sofie.py --model sofie-code-0 --repeats 4 and equivalent for sofie-think-0. Record run order and environmental differences; do not treat five smoke observations as statistically powered evidence. Stop or defer if quota insufficient. Further streamed tool, structured output, failure recovery, actual model inventory and authorized context/budget characterization remain open.
+
+## Repeated smoke trials — 2026-12-16
+
+Operator supplied sanitized terminal output from four additional repetitions per model, same script SHA-256 and requested 512 output-token cap as initial pilot. CODE manifest UTC 03:47:13; THINK 03:47:35. Each run completed 16/16 planned cases, all PASS, all response aliases matched. Combined with initial pilot: 20/20 cases per model, 5 observations per capability, 40/40 overall. Sequential model batches, server load and exact deployment revisions unknown.
+
+Additional repetitions (latency ms; total tokens per nonstreaming response; dash means usage unavailable):
+
+| Model | Repeat | Q01 latency / tokens | Q02 latency / first visible ms | Q03 latency / tokens | Q04 latency / tokens |
+|---|---:|---:|---:|---:|---:|
+| CODE | 1 | 880.69 / 105 | 817.87 / 670.76 | 1137.46 / 302 | 897.64 / 345 |
+| CODE | 2 | 819.08 / 102 | 630.09 / 575.61 | 1212.92 / 311 | 920.35 / 342 |
+| CODE | 3 | 673.00 / 114 | 694.15 / 630.64 | 1396.81 / 330 | 1331.76 / 371 |
+| CODE | 4 | 715.96 / 106 | 761.42 / 702.94 | 1410.64 / 327 | 909.30 / 319 |
+| THINK | 1 | 877.36 / 114 | 606.55 / 552.18 | 1556.76 / 362 | 7098.13 / 408 |
+| THINK | 2 | 672.13 / 101 | 640.63 / 583.94 | 2121.46 / 380 | 1665.10 / 412 |
+| THINK | 3 | 1201.01 / 145 | 941.45 / 890.65 | 1206.65 / 320 | 409.69 / 311 |
+| THINK | 4 | 931.40 / 127 | 596.86 / 542.87 | 1349.70 / 331 | 882.71 / 350 |
+
+Combined descriptive statistics (five observations per model per case):
+
+| Case | CODE mean ms | CODE median ms | THINK mean ms | THINK median ms |
+|---|---:|---:|---:|---:|
+| Q01 | 766.77 | 745.13 | 1008.69 | 931.40 |
+| Q02 | 704.69 | 694.15 | 761.50 | 640.63 |
+| Q03 | 1298.94 | 1336.87 | 1492.17 | 1349.70 |
+| Q04 | 934.20 | 909.30 | 2113.30 | 882.71 |
+
+Combined request wall durations CODE 18523.02 ms, THINK 26878.25 ms. Known nonstreaming usage CODE 3816, THINK 4191 total tokens (15 of 20 requests per model); streaming usage absent. Median first visible content CODE 630.64 ms, THINK 583.94 ms. THINK Q04 maximum 7098.13 ms retained, not discarded as an outlier. These repeated identical synthetic cases provide preliminary consistency evidence, not an independent coding task sample, general reliability estimate, statistically powered model comparison or proof of harness improvement. Mean and median can tell different stories; avoid routing decisions solely on this evidence.
+
+Next: prepare direct live SDK integration smoke, with exact endpoint/model restrictions and safe synthetic tool execution, before coding baseline. Continue remaining qualification (streamed tool calls, failure/recovery, structured outputs, context within documented quotas), model inventory and Kiro mapping in parallel. No new live requests needed merely to repeat these identical smoke fixtures. Evidence calculations recomputed from operator-supplied logs and initial recorded pilot; no credentials or private paths committed.
