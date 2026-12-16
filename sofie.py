@@ -3,6 +3,7 @@ import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import getpass
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -202,7 +203,34 @@ def request_plan(task, model, key):
         raise SofieError("Malformed SOFIE gateway response.") from None
 
 
+@contextmanager
+def session_lock(root, sid):
+    if len(sid) != 32 or any(c not in "0123456789abcdef" for c in sid):
+        raise SofieError("Invalid session ID.")
+    path = root / ".sofie" / ("session-" + sid + ".lock")
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SofieError("Session already has an active operation.") from None
+        yield
+    finally:
+        os.close(fd)
+
+
+def recover_session(root, sid):
+    with session_lock(root, sid):
+        transition(root, sid, ("PLANNING",), "INTERRUPTED", error="OPERATOR_RECOVERY")
+        return get_session(root, sid)
+
+
 def plan_session(root, sid, key, provider=request_plan):
+    with session_lock(root, sid):
+        return _plan_locked(root, sid, key, provider)
+
+
+def _plan_locked(root, sid, key, provider):
     row = get_session(root, sid)
     transition(root, sid, ("PENDING", "FAILED", "INTERRUPTED"), "PLANNING")
     try:
@@ -273,12 +301,13 @@ def main(argv=None):
                 emit(get_session(root, args.id))
             else:
                 # Explicit operator recovery only; never silently replay a request.
-                transition(root, args.id, ("PLANNING",), "INTERRUPTED", error="OPERATOR_RECOVERY")
-                emit(get_session(root, args.id))
+                emit(recover_session(root, args.id))
         elif args.command == "plan":
             row = get_session(root, args.id)
             if row["status"] not in ("PENDING", "FAILED", "INTERRUPTED"):
                 raise SofieError("Session cannot be planned from its current state.")
+            if not sys.stdin.isatty():
+                raise SofieError("An interactive terminal is required for hidden credential input.")
             key = getpass.getpass("SOFIE API key (memory only): ")
             try:
                 emit(plan_session(root, args.id, key))
