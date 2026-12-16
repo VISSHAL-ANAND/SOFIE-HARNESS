@@ -65,6 +65,19 @@ def write_scope(files, writable=None):
     return writes
 
 
+def strict_scope_json(raw):
+    def unique(pairs):
+        result={}
+        for key,value in pairs:
+            if key in result:
+                raise ValueError("Ambiguous duplicate JSON key.")
+            result[key]=value
+        return result
+    def invalid(_):
+        raise ValueError("Nonfinite JSON value.")
+    return json.loads(raw,object_pairs_hook=unique,parse_constant=invalid)
+
+
 def validate_scoped_response(raw, stream, files, writable):
     """Apply the frozen protocol guard, then narrow mutation authority.
 
@@ -83,21 +96,22 @@ def validate_scoped_response(raw, stream, files, writable):
                 break
             if not value:
                 continue
-            for choice in json.loads(value).get("choices", []):
+            for choice in strict_scope_json(value).get("choices", []):
                 for item in (choice.get("delta") or {}).get("tool_calls") or []:
                     call = calls.setdefault(item["index"], ["", ""])
                     fn = item.get("function") or {}
                     call[0] += fn.get("name") or ""
                     call[1] += fn.get("arguments") or ""
     else:
-        items = json.loads(raw)["choices"][0]["message"].get("tool_calls") or []
+        items = strict_scope_json(raw)["choices"][0]["message"].get("tool_calls") or []
         calls = {i: [item["function"]["name"],item["function"]["arguments"]]
                  for i,item in enumerate(items)}
     if len(calls) != count:
         raise ValueError("Scope guard call inventory mismatch.")
     allowed = set(writes) | {"./"+p for p in writes} | {str(Path(WORKSPACE)/p) for p in writes}
     for name,args in calls.values():
-        if name != "read" and json.loads(args)["path"] not in allowed:
+        path = strict_scope_json(args)["path"]
+        if name != "read" and path not in allowed:
             raise ValueError("Mutation outside approved write scope.")
     return count
 
