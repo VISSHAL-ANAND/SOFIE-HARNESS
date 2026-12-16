@@ -92,7 +92,7 @@ Revision 8ac0d22, 2026-12-16. Five offline tests PASS (0.001 s); native run tool
 
 ## EC-03 — conservative context projection experiment
 
-Status IMPLEMENTED, tests not yet executed. context_projection.py (ab77cde, ebd5ffc) and context_projection_probe.py (3a333c7). Pinned native read.ts formats successful text pages with a Read file header and numbered lines. Project only duplicate plain-text read outputs of at least 512 UTF-8 bytes, identical tool argument strings and exact output text within a read epoch. Replace later copy with a compact reference to the earlier full tool result and its SHA-256. Preserve original SDK history, all message roles, tool-call IDs, instructions, other output, and at least one full anchor. No cross-mutation or instruction deduplication, mixed tool batches excluded, unknown/missing/duplicate call identities fail closed, errors/small/media outputs unchanged. No claim of semantic equivalence for model cognition. Hash/reference is not a security boundary.
+Status PASS in deterministic acceptance (operator-reported 2026-12-16). context_projection.py (ab77cde, ebd5ffc) and context_projection_probe.py (3a333c7). Pinned native read.ts formats successful text pages with a Read file header and numbered lines. Project only duplicate plain-text read outputs of at least 512 UTF-8 bytes, identical tool argument strings and exact output text within a read epoch. Replace later copy with a compact reference to the earlier full tool result and its SHA-256. Preserve original SDK history, all message roles, tool-call IDs, instructions, other output, and at least one full anchor. No cross-mutation or instruction deduplication, mixed tool batches excluded, unknown/missing/duplicate call identities fail closed, errors/small/media outputs unchanged. No claim of semantic equivalence for model cognition. Hash/reference is not a security boundary.
 
 Eight offline tests cover exact reduction, no mutation, distinct args/content, instruction and mutation barriers, error/small/media exclusion, invalid identities, text-part shape and anchors, mixed batch exclusion. Native paired local fixtures use the same frozen worker, five-request cap, same prompt and predetermined actions: two reads of the same SymPy source page, existing test/marker shell action, marker read, final response. Both must return identical marker patch, four native calls, zero failures, five accepted local responses and zero denied, SDK exit 0, cleanup. Fixture verifies original read outputs identical and projected second read references the retained first full result. No new live call; transformed body consumed by deterministic local fixture only. Per-request canonical serialized JSON sizes are recorded, with projected bytes compared to the same request before projection. These are byte measurements, not model tokens, actual network byte counts or proven live accuracy. The original fixture acts as control. If no exact duplicate, no reduction or message mismatch, report failure rather than altering inputs. No model context limits or prompt caching measured. New code verified via GitHub exact readback only.
 
@@ -102,3 +102,31 @@ git pull origin main
 "$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/context_projection_probe.py
 ```
 No key or rebuild. Acceptance requires context_projection_summary PASS, positive saved bytes and identical marker patch. Live contextual equivalence and actual token savings remain experimental questions; formal diverse task baseline still pending.
+
+## EC-03 operator acceptance — PASS
+
+Revision 9c99875, 2026-12-16. Eight offline tests PASS (0.001 s); host and canonical worktree audit PASS (1828 tracked entries, zero mismatches). Original run context-mock-c03d05684e2e42d88eaef4ac06c51ac1 and projected run context-mock-8b77303400794d4f8f7b87cad77271ae both PASS on immutable image sha256:2053673860dcda55e23245c21772a6479e8d1342b3f9e7ab85b2ceb50f11c785. Both five accepted local requests, four native calls, zero tool failures, zero denied, zero transport errors, SDK exit 0, correct duplicate and marker feedback, container removed. Both patch hashes equal historical marker SHA-256 3a4c12ecd23ac6f0cbdedf2f75118767a9271338df05afcad711cba875905273.
+
+| Request | Projected run before bytes | After bytes | Saved bytes |
+|---|---:|---:|---:|
+| 1 | 9239 | 9239 | 0 |
+| 2 | 11450 | 11450 | 0 |
+| 3 | 13661 | 11904 | 1757 |
+| 4 | 14523 | 12766 | 1757 |
+| 5 | 14829 | 13072 | 1757 |
+| Total | 63702 | 58431 | 5271 |
+
+Reduction 8.27% in canonical serialized fixture request size, compared to the same projected run's original requests. Original control total 63704 bytes; do not calculate the treatment reduction from the other run because request histories differ by two bytes. Original elapsed 7443.01 ms, projected elapsed 7543.45 ms; no speed benefit demonstrated. Actual upstream attempts 0, provider usage absent. No claim of token savings or live model comprehension. Source SHA-256 context_projection.py dfeea3e4d9179d763278e65bc4c7f518f8e68cb2b8fdbeae197572465e020c36; context_projection_probe.py d689bb1c4fcf89b38c55a0651f23bd80d9bf63a2445782e10b96ab9bac7854f1. Summary PASS. Tested exact duplicate removal, not general context compression.
+
+## EC-04 — independent correctness evidence and negative control
+
+Status IMPLEMENTED; runtime acceptance pending. correctness_verifier.py at 5fb3215739fe523244e9195967a24fe13d97d3b7. Six offline test methods cover resolved/unresolved, missing and inconsistent fields, infrastructure/ambiguous/error/empty-patch cases, and prediction identity. Pinned official SWE-bench v5.0.1 reporting.py schema inspected: summary schema_version 2, submitted/completed/resolve and failure IDs/counts. The strict verifier does not rely on process exit or self-reported agent success. On operator's private state, bind both historical generation receipts, raw candidate patch hashes, original predictions, actual grader input predictions and report files to exact known run IDs, model/task/dataset identities and previously reported prediction hashes. Both must agree with RESOLVED official reports despite INCOMPLETE_PATCH generation status. Emit hashes and status only, no reference patch or test contents.
+
+Then execute a real negative control with the known historical harmless marker-only patch, using official evaluator and a separate control name (not a SOFIE prediction) and fresh run directory. Require a completed, unambiguous UNRESOLVED result with no infrastructure/ambiguous/empty/error status, evaluator exit zero and unchanged official image ID before/after. A resolved or unknown result blocks acceptance. No model requests or API key. The control uses the same pinned public issue and evaluator; no change to original predictions, receipts, or baseline runner. This is a discriminative evaluator smoke test, not general formal verification. Historical image digest was not recorded at grading time, and private evidence files are not signed; checking their consistency is not independent historical rerunning or cryptographic attestation. Negative control image check is current and explicit. Use only the approved disposable research host; official tests execute code in containers.
+
+Run:
+```bash
+git pull origin main
+"$HOME/.local/share/sofie-swebench-venv/bin/python" research/phase-0/correctness_verifier.py
+```
+Six offline tests plus two historical evidence bindings plus one actual official negative-control evaluation. PASS requires all. No new model inference or rebuild. Source exact readback verified; assistant has not executed runtime tests.
