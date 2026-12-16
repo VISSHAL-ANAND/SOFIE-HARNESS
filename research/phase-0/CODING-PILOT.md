@@ -1,6 +1,6 @@
 # P0.5a — Fixed-model native OpenCode coding pilot
 
-Status: original offline suite 16/16 PASS; first live attempt blocked before inference; corrected local SDK coding preflight PASS (18/18 offline; 855/855 evaluator); live retry pending. This is a constrained exploratory pilot, not the formal unmodified OpenCode performance baseline. The pinned upstream source is unmodified, but the SDK adapter, constrained tool set, relay and evaluator change the experiment environment. Preserve these settings for any matched comparison. Formal P0.5 remains gated on full qualification, approved deployment identity and a stronger workspace sandbox.
+Status: original offline suite 16/16 PASS; first live attempt blocked before inference; corrected local SDK coding preflight PASS (18/18 offline; 855/855 evaluator); first live CODE B01 PASS (855/855); matched THINK pilot pending. This is a constrained exploratory pilot, not the formal unmodified OpenCode performance baseline. The pinned upstream source is unmodified, but the SDK adapter, constrained tool set, relay and evaluator change the experiment environment. Preserve these settings for any matched comparison. Formal P0.5 remains gated on full qualification, approved deployment identity and a stronger workspace sandbox.
 
 ## First run
 
@@ -44,7 +44,7 @@ All tasks are synthetic, deterministic and use a fresh workspace. They deliberat
 
 The private JSON report in the operator home directory contains model/task IDs, source hashes, initial/final evaluator counts, SDK exit, request receipts, known token sums and null complete token totals when usage is missing, final file hashes and overall wall duration. Wall duration includes setup and possible sudo confirmation, not purely inference time. Logs include native tool counts/failures and blocked SDK fetch counts. The transient source workspace is removed; preserve the sanitized report and relevant terminal output before the next run. No raw prompts, keys, responses or generated source are committed by the runner. Interrupted runs may lack a final JSON report; preserve their terminal output and label UNKNOWN.
 
-Original offline suite: operator reported 16/16 PASS twice (0.008 s and 0.009 s). Revised suite contains 18 tests (six evaluator, seven relay, five pilot); all 18 passed on the operator's machine in 0.010 s. Local revised SDK read/write path passed; broader permission behavior and live coding remain unverified. Source readback verified. The successful prior live arithmetic smoke does not establish this pilot passes.
+Original offline suite: operator reported 16/16 PASS twice (0.008 s and 0.009 s). Revised suite contains 18 tests (six evaluator, seven relay, five pilot); all 18 passed on the operator's machine in 0.010 s. Local revised SDK read/write path passed; broader permission behavior remains unverified; live CODE B01 evidence is recorded below. Source readback verified. The successful prior live arithmetic smoke does not establish this pilot passes.
 
 Next after successful B01: run matched B01 on THINK; then B02/B03, inspect failure types and freeze a broader development suite; establish sandboxed real-repository bug/feature/refactor/test tasks and a protected evaluator; preregister repeated runs, identical budgets and baseline configuration before formal measurement. Keep raw pilot results distinct from subsequent scientific baseline and holdout. No model quality or improvement claims until controlled coding evaluations.
 
@@ -61,3 +61,21 @@ Operator-reported terminal output, manifest UTC 04:18:00, repository revision c3
 Source hashes in receipt: coding_pilot.py 5035c30eba3495a41e0c38493dd7389863d57b725a83f39d797977f087a282a2; coding_pilot_probe.ts 36e67b6847fc041bb1005fa7d6b4b42aedbbfcbd6af492c3e25c380baaaa8bb5; coding_fixtures.py b7829f614dbf9ca2b58db17cfc63a9841faefdb4804d4b796ac64fef01ff6a08; live_sdk_relay.py 7cd940341ba4545d32beecf6992e863d2ce94894926267f8f38a6a1066c7aa47; run-sdk-probe.sh c35fdf0b8572091bf94d7edb63398d73fa2da49807942cfde249f693091889fa.
 
 Conclusion: local preflight gate satisfied. The extra advertised tool is now observed in the revised request path before filtering, supporting the previous diagnosis; exact original failure reason remains unrecorded. Next: authorized live B01 with CODE, unchanged configuration and criteria, at most eight upstream attempts. Do not run additional live tasks until reviewed. This result is not a SOFIE coding score or formal baseline.
+
+## First successful live B01 — SOFIE CODE — 2026-12-16
+
+Operator-reported terminal evidence, manifest 04:19:30 UTC; repository revision cd6e89e. Pinned upstream d98c6c183c72d0f9aa66108721b2a27c04936df2, Bun 1.4.4, Python 3.14.4. All 18 offline tests passed (0.010 s); UID 1000 network isolation preflight passed. Source hashes match the successful local preflight as reported by the operator. Exact deployment revision and quantization remain unknown.
+
+| Request | Prompt tokens | Completion tokens | Total tokens | Upstream elapsed ms |
+|---|---:|---:|---:|---:|
+| 1 | 1424 | 35 | 1459 | 767.60 |
+| 2 | 1501 | 67 | 1568 | 1045.71 |
+| 3 | 1586 | 36 | 1622 | 746.68 |
+| 4 | 1667 | 156 | 1823 | 1996.75 |
+| Total | 6178 | 294 | 6472 | 4556.74 |
+
+Initial evaluator 510/855 FAIL; final 855/855 PASS. Actual upstream attempts 4/8, successful 4/4, rejected 0, feedback seen true, SDK exit 0. Three native tool calls and zero tool failures; three blocked SDK fetches, destinations unknown. All four requests returned the requested alias and usage. End-to-end wall duration 8009.51 ms (includes setup). Final limits.py SHA-256 04849c138beb1802b4bac6e677968ed524537c0d43e16e6eb1ef02eb622ad095; source content not retained in the supplied report. Every primary request narrowed four advertised tools to edit/read/write. No independent assistant rerun.
+
+This is one successful live synthetic bug-fix task under the restricted pilot configuration, not 855 independent coding tasks or a formal performance baseline. The initial zero-request integration failure remains recorded separately. Input tokens represent 95.46% of provider-reported total; prompt tokens increased from 1424 to 1667 across requests. Investigate repeated context, tool schemas and system instructions through controlled ablations; no attribution of exact overhead, cache behavior, or measured improvement is yet supported. The final solution hash differs from the deterministic preflight reference; evaluation, not hash equality, determines correctness. No raw solution or credentials committed.
+
+Next: matched B01 on sofie-think-0 under unchanged configuration, if quota permits; then review both results before B02/B03. Formal baseline, stronger sandbox, full model qualification and held-out evaluation remain open.
