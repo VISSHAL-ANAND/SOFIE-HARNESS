@@ -57,3 +57,26 @@ Exit codes: 0 successful command, 2 invalid input or blocked operation, 130 inte
 | F1.6 Actual OpenCode-powered coding smoke | Pending |
 
 Eleven offline test methods authored. GitHub exact readback is source verification only; runtime acceptance is pending. Next implement isolated native OpenCode runtime adapter with host credential relay, explicit task/workspace approval, read/write/shell controls and independent patch evidence. Then integrate Phase 0 execution control and context experiments. Keep the full 70-requirement specification and acceptance ledger authoritative; no acceptance status upgraded solely by this prototype.
+
+## F1-preview.1 operator acceptance — PASS
+
+Operator revision e616324, 2026-12-16: all 11 offline tests passed (0.030 s), project initialized with state schema 1; a real local session for a Python REST API task was created and retrieved via session list. No inference requested. Session identifiers and absolute workstation paths are not needed in shared research documentation. This establishes local CLI/state behavior, not live planning or coding success.
+
+## F1-preview.2 — native OpenCode candidate builder
+
+Implemented product adapter runtime/product_agent.ts and host sofie_runtime.py, wired through `sofie build ID --file NAME --mock|--live`. Version 0.1.1-dev, schema unchanged. Existing local sessions survive update. Reuses the retained immutable OpenCode runtime image sha256:2053673860dcda55e23245c21772a6479e8d1342b3f9e7ab85b2ceb50f11c785 and bounded file-only Phase 0 relay validators; no image pull/rebuild or benchmark evaluator required. This is an interim local development runtime, not the distributable production image. Image inherited from research includes unrelated SymPy source; no host source or dataset rows are mounted. Dedicated scratch workspace and exact filename policy restrict intended tool access.
+
+- One to five explicitly approved simple Python filenames, initially empty, native read/edit/write only; no shell, web, subagents, or execution of generated code.
+- Fresh Docker worker, nonroot, network none, all capabilities dropped, no-new-privileges, private IPC, bounded memory/CPU/PIDs, no Docker socket, read-only mounts limited to private local relay and adapter. SDK context hook removes other tools; host relay independently validates exact output filenames and model alias. No host project contents copied or mounted. The model receives the explicitly supplied task text in live mode.
+- Up to eight admitted requests, 1024 requested output tokens per call; request/response/file bounds inherited from qualified protocol; 180-second Docker attach deadline and cleanup. Native mock uses four scripted responses (read/write/read/final) with no upstream requests. Reported usage may be missing. Research relay is buffered and not a production scheduler.
+- Candidate files exported from stopped worker as bounded single-file regular-file tar records, checked and written only under private .sofie/builds/<build-id>/candidate; receipt hashes and private worker log retained. No auto-apply. Generated code is untrusted and correctness UNKNOWN; mock marker is not a real solution.
+- Live mode gated on successful mock for matching local session, ordered filenames, runtime image and source hashes, plus explicit operator quota confirmation and hidden credential entry. No claim of full security review, cryptographic attestation or robust process resumption; mock receipt is local evidence, not a security authority against a malicious local user. No live execution performed by assistant.
+- Six new offline test methods (17 total expected). Source exact readback only; operator runtime pending. Next verify mock, then authorized live candidate generation, independently review/test outputs, then support existing-project snapshots and controlled shell execution. No automatic execution or overwriting project files until additional isolation and acceptance gates are implemented.
+
+```bash
+git pull origin main
+python3 -m unittest discover -s tests -p 'test_sofie*.py' -v
+python3 sofie.py build SESSION_ID --file app.py --file test_app.py --mock
+```
+
+If mock passes, the same command with --live instead of --mock can request a real candidate, with an authorized key and quota. Do not run unreviewed generated files. The session's planning state remains independent; build receipts persist separately under the local state directory. Full runtime installation, task application, checkpoint/rewind, durable native session resume, and independent correctness verification remain pending.
