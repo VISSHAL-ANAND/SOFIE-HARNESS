@@ -66,7 +66,7 @@ def valid_component(part):
 
 
 def valid_path(path):
-    require(type(path) is str and len(path.encode())<=MAX_PATH,"Committed path exceeds bound.")
+    require(type(path) is str and path.isascii() and len(path)<=MAX_PATH,"Committed path exceeds bound.")
     parts=path.split("/")
     require(len(parts)<=MAX_DEPTH,"Committed path depth exceeds bound.")
     for part in parts:
@@ -320,7 +320,7 @@ def validate_snapshot(snapshot):
     for entry in snapshot.entries:
         require(isinstance(entry,Entry),"Invalid snapshot entry.")
         valid_path(entry.path)
-        require(entry.path not in seen and entry.mode in MODES and type(entry.data) is bytes
+        require(entry.path not in seen and type(entry.mode) is str and entry.mode in MODES and type(entry.data) is bytes
                 and len(entry.data)<=MAX_FILE and oid_ok(entry.oid,snapshot.algorithm),"Invalid snapshot entry.")
         total+=len(entry.data)
         require(total<=MAX_BYTES,"Snapshot byte bound.")
