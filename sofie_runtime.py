@@ -240,7 +240,7 @@ def decode_candidates(rows, files):
 def source_identity():
     paths = [Path(__file__), HERE / "runtime" / "product_agent.ts",
              Path(protocol.__file__), Path(transport.__file__),
-             Path(controlled.__file__), Path(controlled.ec.__file__)]
+             Path(controlled.__file__), Path(controlled.ec.__file__), Path(controlled.projection.__file__)]
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 
 
@@ -265,9 +265,11 @@ def mock_qualified(root, session_id, files):
     return False
 
 
-def build(root, session, files, key=None, *, initial=None):
+def build(root, session, files, key=None, *, initial=None, context_mode="verbatim"):
     files = approved_files(files)
     mock = key is None
+    if context_mode not in ("verbatim", "compact") or (mock and context_mode != "verbatim"):
+        raise ValueError("Invalid context policy.")
     if initial is not None:
         if mock or set(initial) != set(files) or any(not isinstance(v, str) or '\x00' in v or len(v.encode()) > MAX_FILE for v in initial.values()):
             raise ValueError("Invalid approved initial snapshot.")
@@ -298,6 +300,7 @@ def build(root, session, files, key=None, *, initial=None):
                "initial_hashes": ({name: hashlib.sha256(initial[name].encode()).hexdigest() for name in files}
                                   if initial is not None else None),
                "max_requests": CAP, "max_output_tokens_per_request": OUTPUT_CAP,
+               "context_policy": context_mode,
                "source_hashes": source_identity(),
                "adapter_sha256": hashlib.sha256(adapter.read_bytes()).hexdigest()}
     created = False
@@ -311,7 +314,8 @@ def build(root, session, files, key=None, *, initial=None):
             controller = controlled.ProductController(CAP)
             with controlled.Relay(str(sock), session["model"], "mock-only" if mock else key,
                 controller, lambda raw, stream: protocol.validate_response(raw, stream, Path(WORKSPACE), files),
-                mock_opener=Mock(session["model"], files[0]) if mock else None) as relay:
+                mock_opener=Mock(session["model"], files[0]) if mock else None,
+                context_mode=context_mode) as relay:
                 sock.chmod(0o600)
                 thread = threading.Thread(target=relay.serve_forever, daemon=True)
                 thread.start()
@@ -352,6 +356,12 @@ def build(root, session, files, key=None, *, initial=None):
                     thread.join(timeout=5)
                     relay.key = ""
                     control = controller.snapshot()
+                    with controller.lock:
+                        contexts = [dict(request=i, **row) for i, row in sorted(relay.context_receipts.items())]
+                    receipt["context_projection"] = {"policy": context_mode, "requests": contexts,
+                        "saved_bytes": sum(row["saved_bytes"] for row in contexts),
+                        "duplicates": sum(row["duplicates"] for row in contexts),
+                        "measurement": "serialized JSON bytes, not tokens"}
                     receipt.update(requests=control["attempts"], accepted=control["accepted"],
                                    rejected=control["denied"] + relay.invalid_requests,
                                    request_receipts=control["requests"], execution_control=control,
