@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-VERSION = "0.1.1-dev"
+VERSION = "0.1.2-dev"
 SCHEMA = 1
 PIN = "d98c6c183c72d0f9aa66108721b2a27c04936df2"
 ENDPOINT = "https://llm.karunya.edu/v1/chat/completions"
@@ -275,6 +275,10 @@ def parser():
     mode = build.add_mutually_exclusive_group(required=True)
     mode.add_argument("--mock", action="store_true", help="Local native tool smoke, zero inference")
     mode.add_argument("--live", action="store_true", help="Use authorized SOFIE model after confirmation")
+    engineer = sub.add_parser("engineer", help="Run a SOFIE-powered engineering and verification workflow")
+    engineer.add_argument("id", help="Existing local session ID")
+    engineer.add_argument("--profile", required=True, choices=["rest-api"], help="Explicit acceptance contract")
+    engineer.add_argument("--max-repairs", type=int, choices=[0, 1], default=1)
     return p
 
 
@@ -298,7 +302,7 @@ def main(argv=None):
         root = project_root(start)
         if args.command == "status":
             emit({"project": str(root), "version": VERSION, "sessions": len(sessions(root)),
-                  "coding_execution": "ISOLATED_CANDIDATE_PREVIEW", "verification": "NOT_IMPLEMENTED"})
+                  "coding_execution": "ISOLATED_CANDIDATE_PREVIEW", "verification": "REST_API_PROFILE_PREVIEW"})
         elif args.command == "session":
             if args.action == "new":
                 emit(get_session(root, create_session(root, args.task, args.model)))
@@ -309,6 +313,31 @@ def main(argv=None):
             else:
                 # Explicit operator recovery only; never silently replay a request.
                 emit(recover_session(root, args.id))
+        elif args.command == "engineer":
+            import sofie_engineering as engineering
+            import sofie_runtime as runtime
+            row = get_session(root, args.id)
+            if not runtime.mock_qualified(root, args.id, engineering.FILES):
+                raise SofieError("Successful matching native mock build required.")
+            if not sys.stdin.isatty():
+                raise SofieError("An interactive terminal is required.")
+            print(engineering.CONTRACT, file=sys.stderr)
+            print("Model: " + row["model"] + "; max " + str(runtime.CAP * (1 + args.max_repairs)) + " upstream requests. Generated Python will run in disposable network-isolated containers. No host project changes; no host source mounted.", file=sys.stderr)
+            if input("Confirm authorized SOFIE quota, acceptance contract and isolated execution [type YES]: ") != "YES":
+                raise SofieError("Engineering workflow cancelled.")
+            import warnings
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", getpass.GetPassWarning)
+                key = getpass.getpass("SOFIE API key (memory only): ").strip()
+            if not key or any(c in key for c in "\r\n"):
+                raise SofieError("Invalid SOFIE credential.")
+            try:
+                with session_lock(root, args.id):
+                    result = engineering.run(root, row, key, args.max_repairs)
+                emit(result)
+                return 0 if result["status"] == "VERIFIED_PROFILE" else 2
+            finally:
+                key = None
         elif args.command == "build":
             import sofie_runtime as runtime
             row = get_session(root, args.id)
