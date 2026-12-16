@@ -308,6 +308,8 @@ def run(root, session, key, max_repairs=1, *, builder=runtime.build, evaluator=e
     feedback=""
     try:
         for index in range(max_repairs+1):
+            report.update(status="RUNNING",correctness="UNKNOWN")
+            save(path,report)
             round_dir=directory/("round-"+str(index+1))
             round_dir.mkdir(mode=0o700)
             task=session["task"]+"\n\n"+CONTRACT
@@ -321,7 +323,7 @@ def run(root, session, key, max_repairs=1, *, builder=runtime.build, evaluator=e
             report["rounds"].append(row)
             save(path,report)
             if candidate.get("status")!="CANDIDATE_READY":
-                report["status"]="BUILD_BLOCKED"
+                report.update(status="BUILD_BLOCKED",correctness="UNKNOWN")
                 break
             files=load_candidate(root,candidate,session["id"])
             print("SOFIE engineering round "+str(index+1)+": independent HTTP and authored-test checks",flush=True)
@@ -334,7 +336,7 @@ def run(root, session, key, max_repairs=1, *, builder=runtime.build, evaluator=e
                 report.update(status="VERIFIED_PROFILE",correctness="PASS",accepted_build_id=candidate["build_id"])
                 break
             if result["status"]=="UNKNOWN":
-                report["status"]="VERIFICATION_BLOCKED"
+                report.update(status="VERIFICATION_BLOCKED",correctness="UNKNOWN")
                 break
             report.update(status="CHECKS_FAILED",correctness="FAIL")
             feedback=repair_feedback(result)
