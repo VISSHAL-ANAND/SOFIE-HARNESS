@@ -192,7 +192,7 @@ def cases(manifest,view,task_ids):
 def identity():
     here=Path(__file__).resolve().parent
     paths=[Path(__file__),WORKER,Path(wf.__file__),here/"sofie_spec.py",
-           here/"sofie_engine.py",here/"sofie_repository.py"]
+           here/"sofie_engine.py",here/"sofie_repository.py",here/"sofie.py"]
     return {"adapter":ADAPTER,"image":runtime.IMAGE,"runtime":runtime.source_identity(),
             "components":{str(p.resolve().relative_to(here)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}}
 
