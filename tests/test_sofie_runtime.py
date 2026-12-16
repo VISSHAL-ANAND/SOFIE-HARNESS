@@ -3,6 +3,7 @@ import io
 import json
 from pathlib import Path
 import tarfile
+import tempfile
 import unittest
 from urllib.request import Request
 
@@ -52,6 +53,22 @@ class RuntimeTests(unittest.TestCase):
                              int(step < 3))
             messages += [{"role": "assistant", "content": ""}, {"role": "tool", "content": runtime.MARKER}]
         self.assertEqual(fixture.step, 4)
+
+    def test_live_gate_requires_matching_mock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state = root / ".sofie" / "builds"
+            state.mkdir(parents=True, mode=0o700)
+            self.assertFalse(runtime.mock_qualified(root, "session", ["app.py"]))
+            run = state / "run"
+            run.mkdir()
+            row = {"session_id": "session", "mode": "MOCK", "status": "MOCK_PASS",
+                   "image": runtime.IMAGE, "files": ["app.py"], "container_removed": True,
+                   "source_hashes": runtime.source_identity(), "actual_upstream_attempts": 0}
+            (run / "receipt.json").write_text(json.dumps(row))
+            self.assertTrue(runtime.mock_qualified(root, "session", ["app.py"]))
+            self.assertFalse(runtime.mock_qualified(root, "other", ["app.py"]))
+            self.assertFalse(runtime.mock_qualified(root, "session", ["test_app.py"]))
 
     def test_relay_rejects_unapproved_path(self):
         raw = json.dumps({"choices": [{"message": {"tool_calls": [{"id": "x",
