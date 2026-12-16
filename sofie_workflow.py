@@ -11,7 +11,7 @@ import json
 import sqlite3
 import uuid
 
-SCHEMA=2
+SCHEMA=3
 MAX_BUDGET=128
 MAX_ATTEMPT=8
 MAX_SNAPSHOT=65536
@@ -81,7 +81,15 @@ def migrate(db):
         if version==1:
             for statement in DDL:
                 db.execute(statement)
-            db.execute("PRAGMA user_version=2")
+            db.execute("PRAGMA user_version=3")
+        elif version==2:
+            # Preserve the intermediate development-branch schema; rewind epochs
+            # must not silently change a previously versioned database contract.
+            for table in ("ve_runs","ve_attempts"):
+                columns={r[1] for r in db.execute("PRAGMA table_info("+table+")")}
+                if "epoch" not in columns:
+                    db.execute("ALTER TABLE "+table+" ADD COLUMN epoch INTEGER NOT NULL DEFAULT 0 CHECK(epoch>=0)")
+            db.execute("PRAGMA user_version=3")
         elif version!=SCHEMA:
             raise WorkflowError("Unsupported project state schema.")
         db.commit()
