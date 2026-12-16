@@ -107,10 +107,28 @@ class Relay(socketserver.ThreadingUnixStreamServer):
         self.rejected = 0
         self.feedback = False
         self.receipts = []
+        self.rejection_receipts = []
         self.lock = threading.Lock()
         self.opener = build_opener(ProxyHandler({}), NoRedirect(),
                                    HTTPSHandler(context=ssl.create_default_context()))
         super().__init__(path, Handler)
+
+
+# Only fixed validator labels may appear in diagnostics, never raw exception
+# messages (JSON decoders and transport errors can contain private data).
+SAFE_REASONS = frozenset({
+    "body size", "size", "model mismatch", "messages", "tool inventory",
+    "unapproved tool", "duplicate tool", "invalid protocol", "invalid stream flag",
+    "multiple choices", "missing stream end", "unexpected choice", "legacy function call",
+    "tool index", "too many calls", "unapproved tool or call identity", "unapproved path",
+    "unapproved argument", "argument bound", "missing argument",
+    "unexpected upstream content type", "response bound or identity",
+    "preflight fixture mismatch", "preflight tool missing",
+})
+
+
+def safe_reason(exc):
+    return str(exc) if type(exc) is ValueError and str(exc) in SAFE_REASONS else type(exc).__name__
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -132,11 +150,13 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             pass
 
-    def reject(self, status):
+    def reject(self, status, reason="route_or_budget"):
+        receipt = {"relay": "rejected", "status": status, "reason": reason}
         with self.server.lock:
             self.server.rejected += 1
+            self.server.rejection_receipts.append(receipt)
         self.answer(status, b'{"error":{"message":"research relay rejected request"}}')
-        print(json.dumps({"relay": "rejected", "status": status}), flush=True)
+        print(json.dumps(receipt), flush=True)
 
     def do_GET(self):
         self.reject(403)
@@ -149,8 +169,8 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= MAX_INPUT:
                 raise ValueError("size")
             body = self.server.prepare_request(self.rfile.read(size), self.server.model)
-        except (ValueError, TypeError, OSError):
-            return self.reject(400)
+        except (ValueError, TypeError, OSError, KeyError, AttributeError, IndexError) as exc:
+            return self.reject(400, safe_reason(exc))
         with self.server.lock:
             if self.server.count >= self.server.max_requests:
                 index = None
@@ -199,7 +219,7 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(502, b'{"error":{"message":"upstream HTTP failure"}}')
         except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
             receipt = {"relay": "upstream", "request": index, "status": "UNKNOWN",
-                       "error_type": type(exc).__name__,
+                       "error_type": type(exc).__name__, "reason": safe_reason(exc),
                        "elapsed_ms": round((time.monotonic() - started) * 1000, 2)}
             with self.server.lock:
                 self.server.receipts.append(receipt)
@@ -234,6 +254,10 @@ class Tests(unittest.TestCase):
     def test_reported_usage(self):
         self.assertIsNone(reported_usage(b'data: [DONE]\n\n', True)["total_tokens"])
         self.assertEqual(reported_usage(b'{"usage":{"total_tokens":42}}', False)["total_tokens"], 42)
+
+    def test_safe_reason(self):
+        self.assertEqual(safe_reason(ValueError("tool inventory")), "tool inventory")
+        self.assertEqual(safe_reason(ValueError("private input")), "ValueError")
 
     def test_identity(self):
         self.assertTrue(response_identity(b'data: {"model":"sofie-code-0"}\n\ndata: [DONE]\n\n', True, MODELS[0]))
