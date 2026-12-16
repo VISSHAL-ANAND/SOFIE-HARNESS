@@ -66,9 +66,23 @@ class WorkflowTests(unittest.TestCase):
         before=self.sid
         self.assertEqual(sofie.get_session(self.root,before)["task"],"Implement two functions")
         with sqlite3.connect(path) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],2)
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],3)
             self.assertIsNotNone(db.execute("SELECT name FROM sqlite_master WHERE name='ve_runs'").fetchone())
         self.assertEqual(sofie.get_session(self.root,before)["status"],"PENDING")
+
+    def test_intermediate_schema_migration_preserves_reservations(self):
+        rid=self.make()
+        self.reserve(rid)
+        path=self.root/".sofie/state.sqlite3"
+        with sqlite3.connect(path) as db:
+            db.execute("ALTER TABLE ve_runs DROP COLUMN epoch")
+            db.execute("ALTER TABLE ve_attempts DROP COLUMN epoch")
+            db.execute("PRAGMA user_version=2")
+        row=wf.inspect(self.root,rid)
+        self.assertEqual(row["charged"],8)
+        self.assertEqual(row["epoch"],0)
+        self.assertEqual(row["attempts"][0]["epoch"],0)
+        self.assertEqual(row["status"],"RUNNING")
 
     def test_migration_rollback(self):
         db=sqlite3.connect(":memory:")
