@@ -201,3 +201,33 @@ Ten accepted HTTP 200 responses, two upstream attempts recorded UNKNOWN with Val
 Generation status INCOMPLETE_PATCH. Candidate patch SHA-256 fb98920b3f5e8182ebf169b56ec64eb1e564d8b4132a4ceff1400c68e4833472 matches CODE's reported patch hash exactly. Independent THINK correctness verdict remains pending. Prediction retained at state/runs/repo-live-b00d66acfc5c4162b7f7c5767f44c070/prediction.jsonl. Same patch hash supports likely equivalent patch content, but neither actual file bytes nor evaluation outcome independently inspected by assistant. No model ranking or general efficiency claim. Both generation attempts, including all failures, are retained unchanged.
 
 Next: inspect the retained THINK candidate patch and grade its original prediction with the official evaluator on the authorized disposable host. No new model calls, no budget change, no reference solution or patch editing. After grading, close the exploratory matched pilot and investigate budget-stop behavior, tool argument validation/diagnostics and context growth before designing controlled harness comparisons.
+
+## Matched SOFIE THINK official evaluation — RESOLVED; exploratory pilot closed
+
+Operator-reported 2026-12-16: official evaluation opencode-pilot-e52ee82dc0bc43e99db7afe12099c147 of original retained prediction from repo-live-b00d66acfc5c4162b7f7c5767f44c070. Instance sympy__sympy-20590, dataset revision 78f471bf655a3137b2e8a75af1501690ec009ec3, evaluator 5.0.1, image tag swebench/sweb.eval.x86_64.sympy_1776_sympy-20590:latest. Evaluator exit 0, report found, official verdict RESOLVED. Prediction SHA-256 72a1d455116f7342fd76c616f4a681ce487c1c72e5912dda5aaec568e9f5a7e4. Official evaluation duration 22.68 s. One submitted, completed and resolved; zero unresolved, incomplete, infrastructure failures, ambiguous failures, empty patches, errors or unstopped containers. One retained image. Zero additional model requests for grading.
+
+### Matched exploratory results
+
+| Metric | CODE | THINK |
+|---|---:|---:|
+| Official resolved | 1/1 | 1/1 |
+| Generation status | INCOMPLETE_PATCH | INCOMPLETE_PATCH |
+| Actual upstream attempts | 12 | 12 |
+| Accepted responses | 12 | 10 |
+| Known prompt tokens | 68464 | 46284 |
+| Known completion tokens | 4566 | 2127 |
+| Known total tokens | 73030 | 48411 |
+| Complete token total | 73030 | UNKNOWN |
+| Worker elapsed ms | 176723.34 | 131861.57 |
+| Upstream elapsed sum ms | 73884.54 | 34577.33 |
+| Native tool calls | 12 | 13 |
+| Tool failures | 2 | 3 |
+| Local post-budget 429 rejections | 11 | 9 |
+| Official evaluation duration s | 23.66 | 22.68 |
+| Worker removed | yes | yes |
+
+Both candidate patch hashes fb98920b3f5e8182ebf169b56ec64eb1e564d8b4132a4ceff1400c68e4833472. Two resolved model-task combinations on ONE unique real issue. Combined 24 actual upstream attempts, 22 accepted responses, 121441 known tokens (not a complete aggregate), 25 tool calls, five tool failures, 20 local post-budget rejections, 308584.91 ms combined worker elapsed. THINK observed worker elapsed 25.39% lower in this pair; no complete token comparison or model ranking supported. Both generation sessions ended incomplete despite independently resolved patches. No claim of full-suite accuracy or improvement over default OpenCode. Same issue, frozen restricted SDK worker and immutable generation environment, sequential single runs; model revisions/quantization and provider load unknown. Public example contamination possible. Evaluation receipts identify image tag, not an independently measured grading-time digest. Actual patch bytes and test-level logs not independently inspected by assistant. All prior failures retained.
+
+### Next research gate
+
+Freeze this paired pilot as historical evidence. Do not tune against the reference patch or repeat until a desired score. Before production implementation, design a credential-free experimental termination/telemetry prototype: (1) preserve independent execution and correctness statuses; (2) stop budget-exhausted requests without retry loops, retaining candidate state; (3) record usage even when response validation rejects a returned response, distinguishing unknown counters; (4) capture bounded tool name/reason and finish-reason telemetry; (5) separate model/SDK/tool/collection elapsed timing. Test invariants with deterministic mocks before any live comparison. Treat context optimization as a separate experimental intervention after measuring overhead and verifying that evidence and tool-call relationships are preserved. P0.2 Kiro capability mapping, P0.3 related work, full P0.4 inventory, formal P0.5 baseline, P0.6 architecture choice and P0.7 approval remain open. Predeclare a diverse matched task set and holdout before claiming performance gains. No implementation of these proposed improvements in this recording commit.
