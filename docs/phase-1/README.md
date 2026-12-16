@@ -113,3 +113,9 @@ python3 sofie.py engineer SESSION_ID --profile rest-api
 ```
 
 Confirm the displayed contract/quota with YES and enter the key locally at the masked prompt. Use --max-repairs 0 to limit to one build (eight requests). Report only sanitized receipt summaries; logs can include generated code. A VERIFIED_PROFILE result means the specific nine HTTP checks and generated unittest suite passed in this environment, not all requirements or production readiness. Next extend explicit repository snapshot/approval and safe patch application, independent user-defined acceptance, and integrate measured Phase 0 control mechanisms. Avoid conflating this narrow profile with completion of the larger milestone.
+
+### F1-preview.3 first live workflow attempt — readiness BLOCKED
+
+Operator revision 29e2119, 2026-12-16: all 28 offline tests PASS (0.025 s). Engineering run 61848c9e8859431a956ee86db22d4eb7 blocked during negative-control HTTP verifier startup, container exit 1 and cleanup true. No engineering rounds or upstream requests. Exact private log: Docker daemon rejected the local logging driver configuration because compression cannot be enabled with max file count 1. Source SHA-256 8851e8a0ae96773c43f31d53c2f2c01d7e73a387871c9f82998517170647ff5e. Not a model failure.
+
+Correction 265f28a45936d68ff102a3aa839b661894997157 explicitly sets compress=false while retaining the single 1 MiB Docker log limit and existing 256 KiB host acceptance bound. Adds private log path and fixed diagnostic labels distinguishing nonzero container exit from log limit. Regression test 4f24a0c1dcbe5ae4eb268c789a9522049e3bb42b; 29 offline tests expected. No change to accepted product-agent/relay source hashes, sandbox permissions, task, quota, or model. Exact GitHub source readback verified; Docker retest pending. No API key or Docker rebuild required for readiness-only retry.
