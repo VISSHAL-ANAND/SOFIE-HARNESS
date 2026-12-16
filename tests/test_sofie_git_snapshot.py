@@ -1,15 +1,17 @@
 """RE-01 real local Git object tests; no Docker, network or inference."""
 from dataclasses import replace
-import hashlib
+import contextlib
+import io
+import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 import zlib
 
+import sofie
 import sofie_git_snapshot as snap
 
 
@@ -182,6 +184,34 @@ class GitSnapshotTests(unittest.TestCase):
         self.assertEqual(s.algorithm,"sha256")
         self.assertEqual(len(s.tree),64)
         snap.validate_snapshot(s)
+
+    def test_cli_inspect_and_approved_export_without_project_init(self):
+        commit=self.baseline()
+        args=["--project",str(self.root),"repo"]
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(sofie.main(args+["inspect","--commit",commit]),0)
+        inspected=json.loads(out.getvalue())
+        self.assertFalse(inspected["disclosure_authorized"])
+        self.assertFalse(inspected["model_inference"])
+        self.assertNotIn("print('original')",out.getvalue())
+        parent=Path(self.tmp.name)/"private"
+        parent.mkdir(mode=0o700)
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(sofie.main(args+["export","--commit",commit,"--approve",
+                inspected["manifest_sha256"],"--output-parent",str(parent)]),0)
+        result=json.loads(out.getvalue())
+        self.assertEqual(result["status"],"EXPORTED")
+        self.assertFalse((self.root/".sofie").exists())
+        self.assertEqual((Path(result["source"])/"src/app.py").read_bytes(),b"print('original')\n")
+
+    def test_linked_worktree_uses_exact_committed_bytes(self):
+        commit=self.baseline()
+        dest=Path(self.tmp.name)/"linked"
+        self.git("worktree","add","--detach",str(dest),commit)
+        self.assertTrue((dest/".git").is_file())
+        self.assertEqual(snap.capture(dest,commit).digest(),snap.capture(self.root,commit).digest())
 
     def test_export_parent_must_be_private_not_symlink(self):
         s=snap.capture(self.root,self.baseline())
