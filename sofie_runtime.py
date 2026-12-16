@@ -329,11 +329,13 @@ def mock_qualified(root, session_id, files, writable=None):
 
 
 def build(root, session, files, key=None, *, initial=None, context_mode="verbatim",
-          writable=None, request_limit=CAP):
+          writable=None, request_limit=CAP, attempt_id=None):
     # Scoped workflows always start from an approved complete snapshot.
     files = approved_files(files)
     mock = key is None
     writes = write_scope(files, writable)
+    if attempt_id is not None and (mock or not isinstance(attempt_id, str) or not re.fullmatch(r"[a-f0-9]{32}", attempt_id)):
+        raise ValueError("Invalid workflow attempt identity.")
     if type(request_limit) is not int or not 1 <= request_limit <= CAP or (mock and request_limit != CAP):
         raise ValueError("Invalid runtime request limit.")
     if not mock and initial is None and set(writes) != set(files):
@@ -367,6 +369,7 @@ def build(root, session, files, key=None, *, initial=None, context_mode="verbati
     receipt = {"build_id": rid, "session_id": session["id"], "mode": "MOCK" if mock else "LIVE",
                "status": "FAILED_OR_UNKNOWN", "correctness": "UNKNOWN", "image": IMAGE,
                "model": session["model"], "files": files, "write_files": writes, "actual_upstream_attempts": 0,
+               "attempt_id": attempt_id,
                "initial_hashes": ({name: hashlib.sha256(initial[name].encode()).hexdigest() for name in files}
                                   if initial is not None else None),
                "max_requests": request_limit, "max_output_tokens_per_request": OUTPUT_CAP,
