@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-VERSION = "0.1.3-dev"
+VERSION = "0.1.4-dev"
 SCHEMA = 1
 PIN = "d98c6c183c72d0f9aa66108721b2a27c04936df2"
 ENDPOINT = "https://llm.karunya.edu/v1/chat/completions"
@@ -279,6 +279,10 @@ def parser():
     engineer.add_argument("id", help="Existing local session ID")
     engineer.add_argument("--profile", required=True, choices=["rest-api"], help="Explicit acceptance contract")
     engineer.add_argument("--max-repairs", type=int, choices=[0, 1], default=1)
+    edit = sub.add_parser("edit", help="Edit approved existing source in isolation; produce review diff")
+    edit.add_argument("task", help="Engineering change to make")
+    edit.add_argument("--file", action="append", required=True, help="Existing relative source path; repeat")
+    edit.add_argument("--model", choices=MODELS, default=MODELS[0])
     return p
 
 
@@ -299,6 +303,9 @@ def main(argv=None):
         if args.command == "init":
             emit(init(start))
             return 0
+        if args.command == "edit" and not (start / ".sofie").exists():
+            # Explicit edit targets a directory; do not inherit parent project state.
+            init(start)
         root = project_root(start)
         if args.command == "status":
             emit({"project": str(root), "version": VERSION, "sessions": len(sessions(root)),
@@ -313,6 +320,39 @@ def main(argv=None):
             else:
                 # Explicit operator recovery only; never silently replay a request.
                 emit(recover_session(root, args.id))
+        elif args.command == "edit":
+            import sofie_repository as repository
+            import sofie_runtime as runtime
+            if not sys.stdin.isatty():
+                raise SofieError("Interactive terminal required for source and quota approval.")
+            task = validate_task(args.task)
+            before = repository.snapshot(root, args.file)
+            print("Approved source snapshot (review paths and check for secrets before proceeding):", file=sys.stderr)
+            for name, text in before.items():
+                print("  " + name + " | " + str(len(text.encode())) + " bytes | " + repository.digest(text.encode()), file=sys.stderr)
+            print("Selected file contents may be sent to the institute SOFIE gateway. Model: " + args.model + "; up to " + str(runtime.CAP) + " requests and " + str(runtime.OUTPUT_CAP) + " requested output tokens/call. No automatic working-tree changes or execution of generated code.", file=sys.stderr)
+            if input("Confirm source disclosure and authorized quota [type YES]: ") != "YES":
+                raise SofieError("Repository edit cancelled.")
+            sid = create_session(root, task, args.model)
+            row = get_session(root, sid)
+            with session_lock(root, sid):
+                print("SOFIE: automatic native readiness check (zero API requests)", file=sys.stderr)
+                mock = runtime.build(root, row, args.file)
+                if mock["status"] != "MOCK_PASS":
+                    emit(mock)
+                    raise SofieError("Native runtime readiness blocked.")
+                import warnings
+                with warnings.catch_warnings():
+                    warnings.simplefilter("error", getpass.GetPassWarning)
+                    key = getpass.getpass("SOFIE API key (memory only): ").strip()
+                if not key or any(c in key for c in "\r\n"):
+                    raise SofieError("Invalid SOFIE credential.")
+                try:
+                    result = repository.run(root, row, before, key)
+                    emit(result)
+                    return 0 if result["status"] == "REVIEW_READY" else 2
+                finally:
+                    key = None
         elif args.command == "engineer":
             import sofie_engineering as engineering
             import sofie_runtime as runtime
