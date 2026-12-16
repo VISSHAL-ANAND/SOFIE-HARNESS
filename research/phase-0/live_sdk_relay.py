@@ -17,7 +17,7 @@ import warnings
 from http.server import BaseHTTPRequestHandler
 from urllib.error import HTTPError
 from urllib.request import Request, build_opener, HTTPSHandler, ProxyHandler
-from qualify_sofie import BASE, MODELS, NoRedirect
+from qualify_sofie import BASE, MODELS, NoRedirect, usage_of
 
 MAX_REQUESTS = 4
 MAX_INPUT = 131072
@@ -76,6 +76,21 @@ def response_identity(raw, stream, model):
     return bool(aliases) and all(alias == model for alias in aliases)
 
 
+def reported_usage(raw, stream):
+    """Provider-reported counters only; absent counters are unknown."""
+    if not stream:
+        return usage_of(json.loads(raw))
+    usage = usage_of({})
+    for line in raw.splitlines():
+        if line.startswith(b"data:"):
+            value = line[5:].strip()
+            if value and value != b"[DONE]":
+                chunk = json.loads(value)
+                if isinstance(chunk.get("usage"), dict):
+                    usage = usage_of(chunk)
+    return usage
+
+
 class Relay(socketserver.ThreadingUnixStreamServer):
     daemon_threads = True
     block_on_close = False
@@ -91,6 +106,7 @@ class Relay(socketserver.ThreadingUnixStreamServer):
         self.success = 0
         self.rejected = 0
         self.feedback = False
+        self.receipts = []
         self.lock = threading.Lock()
         self.opener = build_opener(ProxyHandler({}), NoRedirect(),
                                    HTTPSHandler(context=ssl.create_default_context()))
@@ -159,23 +175,35 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("response bound or identity")
                 if self.server.validate_response is not None:
                     self.server.validate_response(raw, body["stream"])
+            receipt = {"relay": "upstream", "request": index, "status": 200,
+                       "roles": roles, "tool_advertised": bool(body.get("tools")),
+                       "alias_matches": True, "max_tokens": body["max_tokens"],
+                       "usage": reported_usage(raw, body["stream"]),
+                       "elapsed_ms": round((time.monotonic() - started) * 1000, 2)}
             with self.server.lock:
                 self.server.success += 1
+                self.server.receipts.append(receipt)
                 if roles[-1] == "tool":
                     self.server.feedback = True
-            print(json.dumps({"relay": "upstream", "request": index, "status": 200,
-                              "roles": roles, "tool_advertised": bool(body.get("tools")),
-                              "alias_matches": True, "max_tokens": body["max_tokens"],
-                              "elapsed_ms": round((time.monotonic() - started) * 1000, 2)}), flush=True)
+            print(json.dumps(receipt), flush=True)
             # Buffer bounded SSE to simplify the smoke relay. This is NOT a streaming latency benchmark.
             self.answer(200, raw, content_type)
         except HTTPError as exc:
             status = exc.code
             exc.close()
-            print(json.dumps({"relay": "upstream", "request": index, "status": status}), flush=True)
+            receipt = {"relay": "upstream", "request": index, "status": status,
+                       "elapsed_ms": round((time.monotonic() - started) * 1000, 2)}
+            with self.server.lock:
+                self.server.receipts.append(receipt)
+            print(json.dumps(receipt), flush=True)
             self.answer(502, b'{"error":{"message":"upstream HTTP failure"}}')
-        except (OSError, ValueError, TypeError, KeyError):
-            print(json.dumps({"relay": "upstream", "request": index, "status": "UNKNOWN"}), flush=True)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
+            receipt = {"relay": "upstream", "request": index, "status": "UNKNOWN",
+                       "error_type": type(exc).__name__,
+                       "elapsed_ms": round((time.monotonic() - started) * 1000, 2)}
+            with self.server.lock:
+                self.server.receipts.append(receipt)
+            print(json.dumps(receipt), flush=True)
             self.answer(502, b'{"error":{"message":"upstream protocol or transport failure"}}')
 
 
@@ -202,6 +230,10 @@ class Tests(unittest.TestCase):
         self.assertNotIn("url", prepare(self.body(url="https://example.org"), MODELS[0]))
         with self.assertRaises(ValueError):
             prepare(self.body(n=2), MODELS[0])
+
+    def test_reported_usage(self):
+        self.assertIsNone(reported_usage(b'data: [DONE]\n\n', True)["total_tokens"])
+        self.assertEqual(reported_usage(b'{"usage":{"total_tokens":42}}', False)["total_tokens"], 42)
 
     def test_identity(self):
         self.assertTrue(response_identity(b'data: {"model":"sofie-code-0"}\n\ndata: [DONE]\n\n', True, MODELS[0]))
