@@ -11,7 +11,14 @@ done
 mode=unprivileged
 if [[ ${1:-} == --sudo-net ]]; then mode=sudo; shift; fi
 live=0
-if [[ ${1:-} == --live ]]; then
+coding=0
+if [[ ${1:-} == --coding ]]; then
+  [[ $mode == sudo && $# == 6 ]] || { echo "BLOCKED: use coding_pilot.py" >&2; exit 2; }
+  coding=1; live=1; relay_socket=$2; live_model=$3; coding_workspace=$5; coding_manifest=$6
+  set -- "$4"
+  [[ -S "$relay_socket" && -d "$coding_workspace" && -f "$coding_manifest" ]] || exit 2
+  [[ $live_model == sofie-code-0 || $live_model == sofie-think-0 ]] || exit 2
+elif [[ ${1:-} == --live ]]; then
   [[ $mode == sudo && $# == 4 ]] || { echo "BLOCKED: use live_sdk_relay.py for authorized live tests" >&2; exit 2; }
   live=1; relay_socket=$2; live_model=$3; shift 3
   [[ -S "$relay_socket" ]] || { echo "BLOCKED: missing relay socket" >&2; exit 2; }
@@ -100,6 +107,14 @@ else
   printf '%s\n' "$install_identity" > "$install_marker"
 fi
 probe=$(mktemp --suffix=.ts "$checkout/packages/sdk/test/sofie-probe-XXXXXX")
+if (( coding )); then
+  cp -- "$root/research/phase-0/coding_pilot_probe.ts" "$probe"
+  run_isolated /bin/bash -euo pipefail -c '
+    cd "$1/packages/sdk"
+    timeout --kill-after=10s 300s bun run "$2" "$3" "$4" "$5" "$6"
+  ' bash "$checkout" "$probe" "$relay_socket" "$live_model" "$coding_workspace" "$coding_manifest"
+  exit 0
+fi
 if (( live )); then
   cp -- "$root/research/phase-0/live_sdk_probe.ts" "$probe"
   # No real API key is passed into this namespace. The pathname Unix socket is
