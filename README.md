@@ -49,3 +49,9 @@ See the [master project plan and specification (draft)](docs/spec/README.md), [P
 ## Real engineering preview
 
 `python3 sofie.py engineer SESSION_ID --profile rest-api` uses the session's approved SOFIE model, native OpenCode candidate generation, isolated HTTP verification and at most one repair. Requires a matching accepted mock receipt and explicit quota/contract approval. No host project changes or external model fallback. See [Phase 1](docs/phase-1/README.md) for scope, limitations and usage. Live operator acceptance is pending.
+
+## Existing-source editing preview
+
+`python3 sofie.py --project /path/to/project edit "Describe the required change" --file src/app.py`
+
+Explicitly approve selected existing source bytes before SOFIE inference. Produces a reviewable diff and hash-bound evidence; does not apply edits or execute generated code. See [Phase 1](docs/phase-1/README.md) for supported files, limits and remaining verification work.
