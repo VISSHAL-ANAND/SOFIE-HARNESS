@@ -64,3 +64,20 @@ cd ../SOFIE-HARNESS-verified && python3 sofie_acceptance.py
 ```
 
 If the named worktree already exists, inspect it rather than overwriting it. Expected: 92 offline tests, then scoped mock PASS, generic verifier positive PASS and negative FAIL (control PASS), legacy REST control PASS, overall PASS, zero actual upstream attempts. A blocked stage is not acceptance; inspect private evidence and correct before W6. Keep main at the previously working revision until the consolidated gate is reviewed.
+
+## W5 operator acceptance — PASS (2026-12-16)
+
+Operator checked out detached development revision 110a881 and ran the consolidated deterministic acceptance. All 92 offline tests PASS, no failures/errors/skips. Overall PASS, stage COMPLETE, zero actual upstream attempts. Native scoped mock 71ebe0adc8db4e69adecf1a99b40085f accepted four local responses (read, write, read, stop), cleanup true. Generic verifier positive PASS, negative FAIL as required, both transport OK and cleanup true; elapsed transport 1248.27 ms and 1165.82 ms respectively. Legacy REST negative control PASS. Operator private acceptance receipt: /tmp/sofie-verified-acceptance-uqdyza0i/acceptance.json. Evidence is the operator's reported output, not a remote re-execution by the assistant. W5 deterministic gate accepted for this environment. Actual denied SDK mutation behavior has not been adversarially exercised; native positive scope and offline negative guards are the measured evidence. No claim of production-grade sandboxing.
+
+## W6 live acceptance fixture
+
+Use the normal shared engine, approved spec, existing source snapshot, independent manifest and SQLite scheduler. Added sofie_live_acceptance.py (6ca847f) and offline gate/fixture tests (88e507c). No changes to the qualified runtime, verifier, ledger or engine. The runner requires the matching private W5 receipt (environment and acceptance-source hashes), presents the fixture and full acceptance manifest for human review, records ordered approval stages, separately confirms disclosure and quota, repeats normal exact-scope readiness before key entry, then invokes the product scheduler. It creates a new private scratch project; never touches the user's working source. No planning API call: the acceptance fixture is deliberately human-authored rather than model-authored. Default SOFIE CODE, verbatim context, maximum sixteen admitted upstream requests total, 4096 requested output tokens per response; at most one repair per task from the last verified head. No external model. The total request cap does not cap input/billed tokens.
+
+Two tasks: correct integer-cent discount calculation in pricing.py using policy.py, then implement invoice.py using verified pricing behavior. Distinct write scopes, third file read-only throughout. Three independent example checks for each requirement; T2 must rerun all six cumulative checks. W6 PASS requires both tasks verified, six checks PASS, exactly three checkpoints, complete request accounting within approved budget, unchanged original source and read-only policy, review-diff hash. Functional checks do not prove internal implementation style. This is a controlled live existing-source fixture, not a representative benchmark or proof of general repository competence. No live execution automatically triggered by CI.
+
+From the existing detached SOFIE-HARNESS-verified worktree:
+```bash
+git fetch origin verified-execution-v1 && git switch --detach FETCH_HEAD
+python3 sofie_live_acceptance.py --deterministic-receipt /tmp/sofie-verified-acceptance-uqdyza0i/acceptance.json
+```
+If the private temporary receipt is missing, run the credential-free consolidated gate again and use its reported receipt path. Do not bypass receipt validation. Review both approval prompts, then enter the authorized key only at masked prompt. Share compact final receipt, not keys or raw model logs. W6 remains pending; main remains protected.
