@@ -226,6 +226,43 @@ def load_task(state):
     return manifest, task
 
 
+def prepare_canonical_source(context, commit):
+    """Fetch only the original public base commit; export tracked files, not Git history."""
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise RuntimeError("invalid canonical base commit")
+    with tempfile.TemporaryDirectory(prefix="sofie-canonical-base-") as tmp:
+        root = Path(tmp)
+        home = root / "home"
+        home.mkdir()
+        checkout = root / "repo"
+        checkout.mkdir()
+        env = {"PATH": os.environ["PATH"], "HOME": str(home),
+               "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
+               "GIT_TERMINAL_PROMPT": "0"}
+        cmd = ["git", "-C", str(checkout), "-c", "core.hooksPath=/dev/null",
+               "-c", "credential.helper="]
+        subprocess.run([*cmd, "init", "-q"], env=env, check=True, timeout=30)
+        subprocess.run([*cmd, "fetch", "--depth=1", "--no-tags",
+                        "https://github.com/sympy/sympy.git", commit],
+                       env=env, check=True, timeout=300)
+        if output([*cmd, "rev-parse", "FETCH_HEAD"], env=env) != commit:
+            raise RuntimeError("canonical fetch identity mismatch")
+        tree = output([*cmd, "rev-parse", "FETCH_HEAD^{tree}"], env=env)
+        if not re.fullmatch(r"[0-9a-f]{40}", tree):
+            raise RuntimeError("invalid canonical tree identity")
+        # checkout-index exports all tracked files, including export-ignore
+        # entries omitted by git archive. Never copy the .git directory.
+        subprocess.run([*cmd, "read-tree", "FETCH_HEAD"], env=env, check=True, timeout=30)
+        dest = context / "canonical-source"
+        dest.mkdir()
+        subprocess.run([*cmd, "checkout-index", "--all", "--prefix=" + str(dest) + "/"],
+                       env=env, check=True, timeout=120)
+        if (dest / ".git").exists():
+            raise RuntimeError("unexpected history in canonical source")
+        print(json.dumps({"kind": "canonical_source", "commit": commit, "tree": tree}), flush=True)
+        return tree
+
+
 def build_image(manifest, checkout):
     if output(["git", "-C", str(checkout), "rev-parse", "HEAD"]) != PIN:
         raise RuntimeError("wrong OpenCode checkout pin")
@@ -246,6 +283,7 @@ def build_image(manifest, checkout):
     tag = "sofie-swe-agent:" + fingerprint
     with tempfile.TemporaryDirectory(prefix="sofie-agent-build-") as tmp:
         context = Path(tmp)
+        canonical_tree = prepare_canonical_source(context, manifest["base_commit"])
         (context / "opencode").mkdir()
         archive = context / "source.tar"
         with archive.open("wb") as out:
@@ -261,6 +299,7 @@ def build_image(manifest, checkout):
                         "--file", str(context / "repository-agent.Dockerfile"),
                         "--build-arg", "BASE_IMAGE=" + base_tag,
                         "--build-arg", "BASE_COMMIT=" + manifest["base_commit"],
+                        "--build-arg", "BASE_TREE=" + canonical_tree,
                         "--build-arg", "AGENT_UID=" + str(os.getuid()),
                         "--build-arg", "AGENT_GID=" + str(os.getgid()), str(context)], check=True, timeout=1800)
     if inspect_image(manifest["official_image"])["Id"] != base_id:
@@ -268,7 +307,7 @@ def build_image(manifest, checkout):
     image = inspect_image(tag)
     return {"image_id": image["Id"], "official_image_id": base_id,
             "official_repo_digests": base.get("RepoDigests", []), "agent_tag": tag,
-            "base_commit": manifest["base_commit"], "source_hashes": hashes,
+            "base_commit": manifest["base_commit"], "base_tree": canonical_tree, "source_hashes": hashes,
             "bun_sha256": verified.sha(Path(bun).resolve()), "uid": os.getuid(), "gid": os.getgid()}
 
 
@@ -421,6 +460,8 @@ def run_worker(state, manifest, task, image, model, preflight, key):
             patch_path.write_text(patch, encoding="utf-8")
             receipt["patch_sha256"] = verified.sha(patch_path)
             complete = (receipt.get("container_check", {}).get("status") == "PASS"
+                        and receipt.get("container_check", {}).get("base_tree") == image["base_tree"]
+                        and receipt.get("container_check", {}).get("base_commit") == task["base_commit"]
                         and receipt.get("sdk_summary", {}).get("status") == "COMPLETED"
                         and receipt.get("sdk_exit") == 0 and receipt["requests"] > 0
                         and receipt["requests"] == receipt["successful_requests"]
@@ -562,11 +603,16 @@ def main():
         (state / "repository-preflight.json").unlink(missing_ok=True)
         image = build_image(manifest, args.checkout.expanduser().resolve())
         return run_worker(state, manifest, task, image, args.model, True, "local-fixture")
-    proof = json.loads((state / "repository-preflight.json").read_text())
+    proof_path = state / "repository-preflight.json"
+    if not proof_path.is_file():
+        raise RuntimeError("repository preflight has not passed; run preflight before live")
+    proof = json.loads(proof_path.read_text())
     image = proof["image"]
     if (proof["status"] != "PASS" or proof["mode"] != "preflight" or proof["actual_upstream_attempts"] != 0
             or proof["instance_id"] != task["instance_id"] or proof["dataset_revision"] != verified.REVISION
             or image["source_hashes"] != source_hashes() or image["base_commit"] != task["base_commit"]
+            or not re.fullmatch(r"[0-9a-f]{40}", image.get("base_tree", ""))
+            or proof.get("container_check", {}).get("base_tree") != image["base_tree"]
             or image["uid"] != os.getuid() or image["gid"] != os.getgid()
             or inspect_image(manifest["official_image"])["Id"] != image["official_image_id"]
             or inspect_image(image["image_id"])["Id"] != image["image_id"]):
