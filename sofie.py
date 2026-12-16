@@ -492,7 +492,9 @@ def main(argv=None):
                 key = ""
         return 0
     except (SofieError, OSError, sqlite3.Error, ValueError, getpass.GetPassWarning, subprocess.SubprocessError) as exc:
-        print("SOFIE: " + (str(exc) if isinstance(exc, SofieError) else type(exc).__name__), file=sys.stderr)
+        safe = isinstance(exc, SofieError) or (type(exc).__module__, type(exc).__name__) in (
+            ("sofie_spec", "SpecError"), ("sofie_engine", "AdmissionError"))
+        print("SOFIE: " + (str(exc) if safe else type(exc).__name__), file=sys.stderr)
         return 2
     except KeyboardInterrupt:
         print("SOFIE: interrupted", file=sys.stderr)
