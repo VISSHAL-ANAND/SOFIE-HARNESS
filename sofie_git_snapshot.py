@@ -258,6 +258,18 @@ class Snapshot:
         return sha(canonical(self.manifest()))
 
 
+def resolve_head(root):
+    """Resolve HEAD once to a full immutable commit ID; never follow it again."""
+    root=Path(root).resolve(strict=True)
+    require(root.is_dir(),"Select a local Git repository root.")
+    top=Path(os.fsdecode(git_metadata(root,"rev-parse","--show-toplevel"))).resolve()
+    require(top==root,"Select the exact Git repository root (non-bare).")
+    algorithm=git_metadata(root,"rev-parse","--show-object-format").decode("ascii")
+    commit=git_metadata(root,"rev-parse","--verify","HEAD^{commit}").decode("ascii")
+    require(oid_ok(commit,algorithm),"HEAD did not resolve to a full commit identity.")
+    return commit
+
+
 def capture(root,commit):
     """Capture exactly a full committed object ID; dirty/untracked files ignored."""
     root=Path(root).resolve(strict=True)
