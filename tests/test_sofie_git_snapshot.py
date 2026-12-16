@@ -213,6 +213,91 @@ class GitSnapshotTests(unittest.TestCase):
         self.assertTrue((dest/".git").is_file())
         self.assertEqual(snap.capture(dest,commit).digest(),snap.capture(self.root,commit).digest())
 
+    def test_commit_proof_roundtrip_without_git_repository(self):
+        commit=self.baseline()
+        captured=snap.capture(self.root,commit)
+        parent=Path(self.tmp.name)/"private"
+        parent.mkdir(mode=0o700)
+        receipt=snap.export(captured,parent,captured.digest())
+        directory=Path(receipt["directory"])
+        self.assertFalse((directory/"source"/"commit.object").exists())
+        self.assertEqual((directory/"commit.object").stat().st_mode&0o777,0o600)
+        restored=snap.restore((directory/"manifest.json").read_bytes(),
+            (directory/"commit.object").read_bytes(),
+            {e.path:(directory/"source"/e.path).read_bytes() for e in captured.entries},
+            receipt["manifest_sha256"])
+        self.assertEqual(restored,captured)
+
+    def test_wrong_commit_or_commit_object_cannot_reuse_tree(self):
+        s=snap.capture(self.root,self.baseline())
+        # A distinct commit with exactly the same tree must not be substituted.
+        self.git("commit","--allow-empty","-qm","second commit same tree")
+        second=self.git("rev-parse","HEAD").decode().strip()
+        other=snap.capture(self.root,second)
+        self.assertEqual(s.tree,other.tree)
+        for candidate in (replace(s,commit=second),replace(s,commit_object=other.commit_object),
+                          replace(s,commit_object=s.commit_object+b"x"),
+                          replace(s,tree="0"*40)):
+            with self.assertRaises(snap.SnapshotError):
+                snap.validate_snapshot(candidate)
+
+    def test_restore_rejects_altered_manifest_even_with_new_digest(self):
+        s=snap.capture(self.root,self.baseline())
+        files={e.path:e.data for e in s.entries}
+        for field,value in (("commit","0"*40),("tree","0"*40),("schema","git-committed-snapshot/v1"),
+                            ("files",True),("bytes",0),("commit_proof",{"bytes":0,"sha256":"0"*64})):
+            with self.subTest(field=field):
+                doc=s.manifest()
+                doc[field]=value
+                raw=snap.canonical(doc)
+                with self.assertRaises(snap.SnapshotError):
+                    snap.restore(raw,s.commit_object,files,snap.sha(raw))
+        for key,value in (("mode",[]),("mode","100755"),("path","../escape"),
+                          ("bytes",False),("oid","0"*40),("sha256","0"*64)):
+            with self.subTest(entry_field=key):
+                doc=s.manifest()
+                # baseline's first sorted entry is data.bin (nonexecutable).
+                doc["entries"][0][key]=value
+                raw=snap.canonical(doc)
+                with self.assertRaises(snap.SnapshotError):
+                    snap.restore(raw,s.commit_object,files,snap.sha(raw))
+
+    def test_restore_rejects_duplicate_fields_and_noncanonical_json(self):
+        s=snap.capture(self.root,self.baseline())
+        files={e.path:e.data for e in s.entries}
+        raw=snap.canonical(s.manifest())
+        for bad in (b'{"schema":"x",'+raw[1:],b" "+raw,raw+b"\n\n",b"[]",b'{"x":NaN}'):
+            with self.subTest(prefix=bad[:30]),self.assertRaises(snap.SnapshotError):
+                snap.restore(bad,s.commit_object,files,snap.sha(bad))
+        with self.assertRaises(snap.SnapshotError):
+            snap.restore(raw,s.commit_object,files,"0"*64)
+
+    def test_restore_rejects_changed_or_missing_file_and_duplicate_path(self):
+        s=snap.capture(self.root,self.baseline())
+        files={e.path:e.data for e in s.entries}
+        raw=snap.canonical(s.manifest())
+        path=s.entries[0].path
+        for candidate in ({**files,path:b"wrong"},{p:b for p,b in files.items() if p!=path},
+                          {**files,"unexpected.py":b"x"}):
+            with self.assertRaises(snap.SnapshotError):
+                snap.restore(raw,s.commit_object,candidate,s.digest())
+        doc=s.manifest()
+        doc["entries"][1]=doc["entries"][0]
+        malformed=snap.canonical(doc)
+        with self.assertRaises(snap.SnapshotError):
+            snap.restore(malformed,s.commit_object,files,snap.sha(malformed))
+
+    def test_sha256_manifest_restore(self):
+        self.root=Path(self.tmp.name)/"sha256-restore"
+        self.root.mkdir()
+        self.git("init","-q","--object-format=sha256")
+        self.git("config","user.name","Fixture")
+        self.git("config","user.email","fixture@example.invalid")
+        self.source("app.py",b"x=1\n")
+        s=snap.capture(self.root,self.commit())
+        self.assertEqual(snap.restore(snap.canonical(s.manifest()),s.commit_object,
+            {e.path:e.data for e in s.entries},s.digest()),s)
+
     def test_export_parent_must_be_private_not_symlink(self):
         s=snap.capture(self.root,self.baseline())
         parent=Path(self.tmp.name)/"public"
