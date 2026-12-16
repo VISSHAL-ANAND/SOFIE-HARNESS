@@ -1,7 +1,7 @@
 name: Verified execution offline checks
 on:
   push:
-    branches: [verified-execution-v1]
+    branches: [verified-execution-v1, repository-engineering-v1]
     paths:
       - ".github/workflows/verified-execution-offline.yml"
       - "sofie*.py"
@@ -18,6 +18,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Compile Python sources
-        run: python3 -m compileall -q sofie.py sofie_engine.py sofie_spec.py sofie_workflow.py sofie_verifier.py sofie_acceptance.py sofie_repository.py sofie_runtime.py runtime tests
+        run: python3 -m compileall -q sofie.py sofie_engine.py sofie_spec.py sofie_workflow.py sofie_verifier.py sofie_acceptance.py sofie_repository.py sofie_git_snapshot.py sofie_runtime.py runtime tests
       - name: Run consolidated offline suite
         run: python3 sofie_acceptance.py --offline
