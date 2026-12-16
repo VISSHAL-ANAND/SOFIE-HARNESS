@@ -106,6 +106,59 @@ class RuntimeTests(unittest.TestCase):
             self.assertFalse(runtime.mock_qualified(root, "other", ["app.py"]))
             self.assertFalse(runtime.mock_qualified(root, "session", ["test_app.py"]))
 
+    def test_scoped_read_and_mutation_in_stream_and_nonstream(self):
+        names=["src/core.py","src/helper.py"]
+        writes=["src/core.py"]
+        for path in ("src/helper.py","./src/helper.py",runtime.WORKSPACE+"/src/helper.py"):
+            for tool in ("read","write","edit"):
+                args={"path":path}
+                if tool=="write":
+                    args["content"]="x"
+                elif tool=="edit":
+                    args.update(oldString="x",newString="y")
+                fn={"name":tool,"arguments":json.dumps(args)}
+                item={"id":"call1","function":fn}
+                nonstream=json.dumps({"choices":[{"message":{"tool_calls":[item]}}]}).encode()
+                a,b=fn["arguments"][:5],fn["arguments"][5:]
+                chunks=[{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call1",
+                         "function":{"name":tool,"arguments":a}}]}}]},
+                        {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":b}}]}}]}]
+                stream=b"".join(b"data: "+json.dumps(c).encode()+b"\n\n" for c in chunks)+b"data: [DONE]\n\n"
+                for payload,mode in ((nonstream,False),(stream,True)):
+                    if tool=="read":
+                        self.assertEqual(runtime.validate_scoped_response(payload,mode,names,writes),1)
+                    else:
+                        with self.assertRaises(ValueError):
+                            runtime.validate_scoped_response(payload,mode,names,writes)
+
+    def test_export_rechecks_read_only_bytes_and_aggregate(self):
+        names=["app.py","helper.py"]
+        before={"app.py":"a","helper.py":"b"}
+        runtime.assert_preserved({"app.py":b"c","helper.py":b"b"},before,names,["app.py"])
+        with self.assertRaises(ValueError):
+            runtime.assert_preserved({"app.py":b"c","helper.py":b"d"},before,names,["app.py"])
+        with self.assertRaises(ValueError):
+            runtime.write_scope(names,["other.py"])
+        many=["f"+str(i)+".py" for i in range(9)]
+        with self.assertRaises(ValueError):
+            runtime.assert_preserved({f:b"x"*8192 for f in many},{f:"" for f in many},many,many)
+
+    def test_mock_qualification_distinguishes_write_scope(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            state=root/".sofie"/"builds"
+            state.mkdir(parents=True,mode=0o700)
+            run=state/"run"
+            run.mkdir()
+            names=["app.py","helper.py"]
+            row={"session_id":"session","mode":"MOCK","status":"MOCK_PASS","image":runtime.IMAGE,
+                 "files":names,"write_files":["app.py"],"container_removed":True,
+                 "source_hashes":runtime.source_identity(),"actual_upstream_attempts":0}
+            (run/"receipt.json").write_text(json.dumps(row))
+            self.assertTrue(runtime.mock_qualified(root,"session",names,["app.py"]))
+            self.assertFalse(runtime.mock_qualified(root,"session",names,["helper.py"]))
+            self.assertFalse(runtime.mock_qualified(root,"session",names))
+
     def test_relay_rejects_unapproved_path(self):
         raw = json.dumps({"choices": [{"message": {"tool_calls": [{"id": "x",
             "function": {"name": "write", "arguments": json.dumps({"path": "../app.py", "content": "x"})}}]}}]}).encode()
