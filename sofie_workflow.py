@@ -455,3 +455,18 @@ def rewind(root,rid,target):
         return {"run_id":rid,"head":target,"status":status,
                 "verified_tasks":cp["evidence"]["verified_tasks"],
                 "remaining":row["budget"]-row["charged"],"project_modified":False}
+
+
+def mark_uncertain(root,rid,aid):
+    """Persist unresolved intent when a scheduler operation is interrupted.
+
+    Caller holds the spec lock. A committed promotion is never reversed here.
+    """
+    with transaction(root) as db:
+        row=run_row(db,rid)
+        a=db.execute("SELECT status FROM ve_attempts WHERE run_id=? AND id=?",(rid,aid)).fetchone()
+        require(a is not None,"Unknown attempt.")
+        if a["status"]=="RUNNING" and row["status"]=="RUNNING":
+            db.execute("UPDATE ve_attempts SET status='RECOVERY_REQUIRED' WHERE id=?",(aid,))
+            db.execute("UPDATE ve_runs SET status='RECOVERY_REQUIRED' WHERE id=?",(rid,))
+            event(db,rid,"RECOVERY_REQUIRED",aid)
