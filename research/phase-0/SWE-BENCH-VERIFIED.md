@@ -175,3 +175,29 @@ Operator-reported 2026-12-16: official evaluation opencode-pilot-1f307f815c0a427
 Combined outcome: one public real-repository issue resolved by sofie-code-0 through the restricted pinned OpenCode SDK pilot, using 12 actual upstream requests, 68464 prompt tokens, 4566 completion tokens, 73030 total reported tokens, and 176723.34 ms worker elapsed. Preserve INCOMPLETE_PATCH as the generation-session status and RESOLVED as the independent correctness verdict; neither overwrites the other. The eleven post-budget local rejections and two native tool failures remain recorded. This is a successful one-instance exploratory result, not full-suite accuracy, evidence of superiority over another harness/model, or a formal baseline. Evaluation receipt identifies the official image by tag; its digest was verified before generation but not independently re-recorded by the evaluator receipt. Patch contents and test-by-test logs not independently inspected by assistant. Evidence is operator-reported terminal output.
 
 Next: matched THINK run, using the existing repository_live.py entry point, same immutable images, task, dataset, six native tools, 12 upstream requests, 2048 requested output tokens per request and 900 s worker limit. Preserve all outcomes, even incomplete sessions, and grade the original prediction separately if one is generated. No change to model runner, budget, task or evaluator before the matched run. Unknown exact deployed model revision/quantization and possible public-task contamination remain limitations.
+
+## Matched real SOFIE THINK repository pilot — identical patch hash, grading pending
+
+Operator-reported revision 48a92df, 2026-12-16, run repo-live-b00d66acfc5c4162b7f7c5767f44c070. Combined offline tests 12/12 PASS (0.182 s), host PASS, both raw tracked worktree audits 1828 entries and zero mismatches, reviewed live gate PASS. Same task, dataset, immutable agent/official images, source hashes, gate hash, six native tools and predeclared request/output/wall limits as CODE. Alias sofie-think-0.
+
+| Request | Prompt tokens | Completion tokens | Total tokens | Upstream elapsed ms |
+|---|---:|---:|---:|---:|
+| 1 | 2446 | 96 | 2542 | 1912.31 |
+| 2 | 2683 | 103 | 2786 | 1719.22 |
+| 3 | 2839 | 57 | 2896 | 1107.99 |
+| 4 | 4079 | 200 | 4279 | 2949.96 |
+| 5 | 4395 | 51 | 4446 | 1045.40 |
+| 6 | 4531 | 59 | 4590 | 1116.46 |
+| 7 | 5328 | 604 | 5932 | 7975.46 |
+| 8 | 6048 | 93 | 6141 | 1956.78 |
+| 9 | 6660 | 592 | 7252 | 8114.81 |
+| 10 | 7275 | 272 | 7547 | 3254.74 |
+| 11 | unknown | unknown | unknown | 1780.81 |
+| 12 | unknown | unknown | unknown | 1643.39 |
+| Known subtotal / elapsed sum | 46284 | 2127 | 48411 | 34577.33 |
+
+Ten accepted HTTP 200 responses, two upstream attempts recorded UNKNOWN with ValueError/unapproved argument, nine subsequent local 429 rejections; 12 actual upstream attempts, 21 catalog calls, 13 native tool calls, three tool failures (unknown type), 16 blocked fetches, feedback seen, SDK exit 1, FAILED_OR_UNKNOWN. Container removed. Worker elapsed 131861.57 ms, 25.39% lower than CODE on this single matched pair. Known input share 95.61% across ten accepted responses; complete token total unknown. Do not claim a token saving based on incomplete counters. Unknown argument details and provider HTTP status for rejected responses are not established by receipt. Upstream time sum includes both UNKNOWN attempts.
+
+Generation status INCOMPLETE_PATCH. Candidate patch SHA-256 fb98920b3f5e8182ebf169b56ec64eb1e564d8b4132a4ceff1400c68e4833472 matches CODE's reported patch hash exactly. Independent THINK correctness verdict remains pending. Prediction retained at state/runs/repo-live-b00d66acfc5c4162b7f7c5767f44c070/prediction.jsonl. Same patch hash supports likely equivalent patch content, but neither actual file bytes nor evaluation outcome independently inspected by assistant. No model ranking or general efficiency claim. Both generation attempts, including all failures, are retained unchanged.
+
+Next: inspect the retained THINK candidate patch and grade its original prediction with the official evaluator on the authorized disposable host. No new model calls, no budget change, no reference solution or patch editing. After grading, close the exploratory matched pilot and investigate budget-stop behavior, tool argument validation/diagnostics and context growth before designing controlled harness comparisons.
