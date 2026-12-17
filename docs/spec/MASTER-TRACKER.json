@@ -861,13 +861,20 @@
           "arm_b": "NOT_RUN",
           "cleanup": "PASS",
           "reason": "HTTP 500 on second upstream request; safety stop. No benchmark outcome."
+        },
+        {
+          "kind": "auxiliary_diagnostic_plan",
+          "status": "IMPLEMENTED_NOT_RUN",
+          "note": "Operator approved a maximum two-request diagnostic only. Exact existing CLI/policy reused; isolated observer collects request structure, fixed error classifications and allowlisted correlation IDs; no raw error payload, no candidate acceptance, no benchmark rerun. Preserve actual usage separately.",
+          "path": "sofie_benchmark_diagnostic.py"
         }
       ],
       "blockers": [
-        "Diagnose gateway HTTP 500 on second request; no response error body or provider correlation ID retained. Ask institute gateway operator for logs in observed time window; no automatic retries.",
-        "Any new full pair needs explicit fresh quota/disclosure approval and documented rationale. M03.3 remains pending."
+        "Auxiliary diagnostic CI and local run pending; gateway server logs unavailable to operator.",
+        "New full benchmark pair requires fresh authorization and diagnosis review; M03.3 pending."
       ],
-      "external_gate": "Separate benchmark quota approval; record deployment uncertainty"
+      "external_gate": "Separate benchmark quota approval; record deployment uncertainty",
+      "next_command": "python3 sofie_benchmark_diagnostic.py --readiness-receipt \"$HOME/sofie-m03-evidence/cli-1797491449/receipt.json\" --guarded-receipt \"$HOME/sofie-m03-evidence/guarded-1797492141/receipt.json\" --evidence \"$HOME/sofie-m03-evidence/diagnostic-$(date +%s)\" --live"
     },
     {
       "id": "M03.3",
