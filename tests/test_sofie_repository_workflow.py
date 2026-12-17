@@ -126,3 +126,14 @@ class RepositoryWorkflowTests(unittest.TestCase):
         self.assertEqual(row['status'],'RUNNING')
         # Schema 3 could not contain repository workflows; reconstruct a bounded marker here.
         self.assertEqual(row['artifact_schema'],'bounded/v1')
+
+    def test_repository_admission_uses_repository_byte_limits(self):
+        self.before['app.py'] += '#'+'x'*9000+'\n'
+        (self.root/'app.py').write_text(self.before['app.py'])
+        subprocess.run(['git','-C',str(self.root),'add','app.py'],check=True)
+        subprocess.run(['git','-C',str(self.root),'-c','user.name=Fixture','-c',
+            'user.email=fixture@example.invalid','commit','-qm','larger source'],check=True)
+        self.base=snap.capture(self.root,snap.resolve_head(self.root))
+        rid=self.make()
+        self.assertEqual(self.complete(rid,self.reserve(rid),1,0),'READY')
+        self.assertNotIn('files',wf.inspect(self.root,rid)['checkpoint']['payload'])

@@ -17,7 +17,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def read_source(root, name):
+def read_source(root, name, *, max_file=runtime.MAX_FILE):
     runtime.approved_files([name])
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     fd = os.open(root, flags)
@@ -30,11 +30,11 @@ def read_source(root, name):
         file_fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
         with os.fdopen(file_fd, "rb") as stream:
             before = os.fstat(stream.fileno())
-            if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > runtime.MAX_FILE:
+            if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > max_file:
                 raise ValueError("Source must be a bounded single-link regular file.")
-            data = stream.read(runtime.MAX_FILE + 1)
+            data = stream.read(max_file + 1)
             after = os.fstat(stream.fileno())
-        if (len(data) != before.st_size or len(data) > runtime.MAX_FILE or b"\0" in data
+        if (len(data) != before.st_size or len(data) > max_file or b"\0" in data
                 or (before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) !=
                    (after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)):
             raise ValueError("Source changed during snapshot or contains unsupported bytes.")
@@ -43,11 +43,12 @@ def read_source(root, name):
         os.close(fd)
 
 
-def snapshot(root, files):
+def snapshot(root, files, *, repository=False):
     names = runtime.approved_files(files)
-    captured = {name: read_source(root, name) for name in names}
-    if sum(len(v.encode()) for v in captured.values()) > MAX_SNAPSHOT:
-        raise ValueError("Selected source exceeds 64 KiB snapshot budget.")
+    from sofie_git_snapshot import MAX_FILE as REPOSITORY_FILE, MAX_BYTES as REPOSITORY_BYTES
+    captured = {name: read_source(root, name, max_file=REPOSITORY_FILE if repository else runtime.MAX_FILE) for name in names}
+    if sum(len(v.encode()) for v in captured.values()) > (REPOSITORY_BYTES if repository else MAX_SNAPSHOT):
+        raise ValueError("Selected source exceeds snapshot byte budget.")
     return captured
 
 

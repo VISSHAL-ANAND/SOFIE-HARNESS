@@ -91,6 +91,8 @@ def main(argv=None):
         if args.repository_offline:
             from sofie_repository_acceptance import run
             details=run(args.evidence,args.relay_receipt)
+            details["offline_regression"]=report["offline"]
+            (args.evidence/"receipt.json").write_text(json.dumps(details,indent=2)+"\n")
             report["repository"]={"status":details["status"],"receipt":str(args.evidence/"receipt.json")}
             report["status"]="PASS" if details["status"]=="REPOSITORY_OFFLINE_ACCEPTANCE_PASS" else "BLOCKED"
         elif args.offline:

@@ -133,7 +133,7 @@ def snapshot_payload(files):
     return {"files":files,"hashes":{k:hashlib.sha256(v.encode()).hexdigest() for k,v in files.items()}}
 
 
-def binding_for(view,manifest,files,policy,identity):
+def binding_for(view,manifest,files,policy,identity,*,repository=False):
     """Bind approved input revisions and task graph; no secrets in binding."""
     require(view.get("status")=="APPROVED","Specification approval required.")
     require(view.get("model")==policy.get("model"),"Model pin mismatch.")
@@ -142,7 +142,8 @@ def binding_for(view,manifest,files,policy,identity):
     return {"schema":1,"spec_id":view["spec_id"],"spec_sha256":view["sha256"],
             "approval_sha256":digest(view["approvals"]),"manifest_sha256":digest(manifest),
             "manifest":manifest,
-            "initial_hashes":snapshot_payload(files)["hashes"],"scope":view["scope"],
+            "initial_hashes":({k:hashlib.sha256(v.encode()).hexdigest() for k,v in files.items()}
+                              if repository else snapshot_payload(files)["hashes"]),"scope":view["scope"],
             "policy":policy,"environment":identity,
             "tasks":view["document"]["tasks"],"order":view["analysis"]["order"]}
 
@@ -192,14 +193,14 @@ def create(root,view,manifest,files,policy,identity,budget,*,repository_base=Non
             and current["status"]=="APPROVED","Specification changed before admission.")
     require(policy==ExecutionPolicy(current["model"],policy.get("context_policy")).receipt(),
             "Invalid execution policy binding.")
-    require(snapshot(root,current["scope"])==files,"Source changed before admission.")
+    require(snapshot(root,current["scope"],repository=repository_base is not None)==files,"Source changed before admission.")
     if repository_base is None:
         validate_manifest(manifest,current)
     else:
         validate_repository_mapping(manifest,current)
     require(identity==current_identity(),"Execution environment identity mismatch.")
-    binding=binding_for(current,manifest,files,policy,identity)
-    payload=snapshot_payload(files)
+    binding=binding_for(current,manifest,files,policy,identity,repository=repository_base is not None)
+    payload=snapshot_payload(files) if repository_base is None else None
     if repository_base is not None:
         import sofie_artifacts as artifacts
         import sofie_git_snapshot as snap
@@ -248,7 +249,8 @@ def assert_current(root,row,identity):
     view=load(root,row["spec_id"])
     require(view["status"]=="APPROVED" and view["sha256"]==binding["spec_sha256"]
             and digest(view["approvals"])==binding["approval_sha256"],"Stale specification approval.")
-    require(snapshot_payload(snapshot(root,view["scope"]))["hashes"]==binding["initial_hashes"],
+    current_files=snapshot(root,view["scope"],repository="repository" in binding)
+    require({k:hashlib.sha256(v.encode()).hexdigest() for k,v in current_files.items()}==binding["initial_hashes"],
             "Working tree changed; workflow is stale.")
     require(identity==binding["environment"] and identity==current_identity(),"Execution environment changed.")
     require(digest(binding["manifest"])==binding["manifest_sha256"],"Manifest integrity mismatch.")

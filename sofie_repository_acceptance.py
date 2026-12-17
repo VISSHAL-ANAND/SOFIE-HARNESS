@@ -20,6 +20,7 @@ def public_project(evidence):
     base=snap.capture(ROOT,commit)
     inventory={e.path:e.data for e in base.entries}
     target='sofie_candidate.py';protected='README.md'
+    host_before={p:(ROOT/p).read_bytes() for p in (target,protected)}
     original=inventory[target].decode()
     token='fabricated Git commit.'
     assert original.count(token)==1
@@ -56,6 +57,7 @@ def public_project(evidence):
     assert positive['status']=='PASS' and negative['status']=='FAIL'
     assert positive['container_removed'] and negative['container_removed']
     assert snap.capture(ROOT,commit)==base
+    assert all((ROOT/p).read_bytes()==data for p,data in host_before.items())
     return {'status':'PASS','commit':commit,'tree':base.tree,'files':len(base.entries),
         'bytes':base.manifest()['bytes'],'base_manifest_sha256':base.digest(),
         'native_tools':native['worker']['native_tools'],'candidate':good,
