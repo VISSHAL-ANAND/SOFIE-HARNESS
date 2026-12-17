@@ -771,14 +771,40 @@
           "status": "IMPLEMENTED_NOT_QUALIFIED",
           "path": "docs/spec/M03-EXPLORATORY-COMPARISON.md",
           "note": "Reuse historical native CLI common policy; prior SDK vs stock catalog mismatch blocks full-harness equivalence. Current retained image offline readiness runner implemented; no inference."
+        },
+        {
+          "revision": "4b8551485578e1a4c04d818af5585f9c7286a9ff",
+          "kind": "operator_reported_cli_readiness",
+          "status": "M03_CLI_READINESS_PASS",
+          "path": "/home/visshal/sofie-m03-evidence/cli-1797491449/receipt.json",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49997827641",
+          "actual_upstream_attempts": 0,
+          "catalog_sha256": "59a11720255ad74fe2b64220fb086a428d5f19b2da60c2d73126ba8cbb023935",
+          "catalog": [
+            "edit",
+            "glob",
+            "grep",
+            "opencode_worktree_remove",
+            "read",
+            "shell",
+            "write"
+          ],
+          "positive": [
+            "PASS",
+            "PASS"
+          ],
+          "negative": "FAIL",
+          "cleanup": "PASS",
+          "review_sha256": "236e03686d90cb4a2019caf2549a986f565bedaf0ffbdb1985780018484e4698",
+          "note": "Both actual CLI runs have identical seven-tool catalog and request fields; no treatment applied. CLI sampling fields absent; max_completion_tokens 4096."
         }
       ],
       "blockers": [
-        "Current retained-image stock CLI readiness and actual tool schema matching pending.",
-        "Common guarded live transport, exact matched sampling and budget-stop treatment qualification pending; no live quota authorized."
+        "Actual guarded CLI mock controls pending: common host relay, structured shell acknowledgement, exact catalog and extra-tool rejection, matched hard cap and bounded stop paths.",
+        "Live matched runner remains disabled; exact protocol freeze and separate quota approval pending."
       ],
       "external_gate": "Matched environment/model authorization and evaluator pin",
-      "next_command": "python3 sofie_benchmark_preflight.py --evidence \"$HOME/sofie-m03-evidence/cli-$(date +%s)\""
+      "next_command": "python3 sofie_benchmark_guarded_controls.py --readiness-receipt \"$HOME/sofie-m03-evidence/cli-1797491449/receipt.json\" --evidence \"$HOME/sofie-m03-evidence/guarded-$(date +%s)\""
     },
     {
       "id": "M03.2",
