@@ -1,0 +1,95 @@
+{
+  "schema": "sofie-ci-evidence/v1",
+  "revision": "4ee0ad12e9c463c8dc4287aeae6fe225279ca740",
+  "tree": "a002e62b2e7ad9453f21f4e8cf67f7472ff07bda",
+  "workflow_run": 50100069634,
+  "job": 154469029678,
+  "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50100069634",
+  "status": "PASS",
+  "report": "docs/evidence/test-runs/50100069634.json",
+  "canonical_report_sha256": "6f95c94c111e6ce9380b9502df801dd21419aa8f30e68e3600f5c1da147ed741",
+  "report_file_sha256": "c4ed67bbc99532a05a3091f81c3b647a076e0744b8ac0d630d3c81cdea6f6674",
+  "commands": [
+    {
+      "command": "python3 -m compileall -q sofie*.py runtime tests",
+      "status": "PASS"
+    },
+    {
+      "command": "python3 sofie_acceptance.py --offline --test-report \"$RUNNER_TEMP/sofie-test-report.json\"",
+      "status": "PASS",
+      "tests": 239,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "command": "Inline committed-repository capture in .github/workflows/verified-execution-offline.yml",
+      "status": "PASS",
+      "result": {
+        "status": "PASS",
+        "commit": "4ee0ad12e9c463c8dc4287aeae6fe225279ca740",
+        "tree": "a002e62b2e7ad9453f21f4e8cf67f7472ff07bda",
+        "tracked_files": 171,
+        "bytes": 2008773,
+        "manifest_sha256": "52d86c72d2997e1557d195e872b72b3f1cbef8ab5d53dad09395889e6a1b5ab6",
+        "model_inference": false
+      }
+    },
+    {
+      "command": "python3 sofie_snapshot_measure.py --commit \"$GITHUB_SHA\"",
+      "status": "SKIPPED",
+      "reason": "Conditional scale measurement not requested"
+    }
+  ],
+  "steps": [
+    {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 1
+    },
+    {
+      "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 2
+    },
+    {
+      "name": "Compile Python sources",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 3
+    },
+    {
+      "name": "Run consolidated offline suite",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 4
+    },
+    {
+      "name": "Capture actual committed SOFIE repository",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 5
+    },
+    {
+      "name": "Measure actual and exact-ceiling snapshot resource envelope",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 6
+    },
+    {
+      "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 12
+    },
+    {
+      "name": "Complete job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 13
+    }
+  ],
+  "provenance": "Reconstructed and SHA-256 verified from CI logs; no Docker or model inference."
+}

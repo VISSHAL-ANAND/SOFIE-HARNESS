@@ -1220,13 +1220,44 @@
             "sofie_context_controls.py"
           ],
           "note": "Revision-bound retrieval observations and invalidation, advisory native prompt with unchanged scope; paired fixed mock native retrieval runner, not inference."
+        },
+        {
+          "kind": "offline_ci_per_case",
+          "revision": "4ee0ad12e9c463c8dc4287aeae6fe225279ca740",
+          "status": "PASS",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50100069634",
+          "tests": 239,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "actual_upstream_attempts": 0,
+          "report": "docs/evidence/test-runs/50100069634.json",
+          "ci_manifest": "docs/evidence/test-runs/50100069634-ci.json",
+          "report_sha256": "6f95c94c111e6ce9380b9502df801dd21419aa8f30e68e3600f5c1da147ed741",
+          "scope": "Bookkeeping baseline regression."
+        },
+        {
+          "kind": "offline_ci_per_case",
+          "revision": "ec2d625eb9f99bc4d80c4ec8e95feafb1f443e01",
+          "status": "PASS",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50101397755",
+          "tests": 247,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "actual_upstream_attempts": 0,
+          "report": "docs/evidence/test-runs/50101397755.json",
+          "ci_manifest": "docs/evidence/test-runs/50101397755-ci.json",
+          "report_sha256": "f470ca8853825bc8f21b26a7d957ecb9e5841dbe991cae07230628f48bc5e8dd",
+          "scope": "Eight revision-bound retrieval and scripted native control runner unit tests; actual native Docker run not executed."
         }
       ],
       "blockers": [
-        "Revision retrieval and native control runner CI pending; actual Docker execution NOT_RUN.",
-        "Native audited deduplication, compaction, overflow recovery and provider token measurement remain open. No live context mode authorized."
+        "Revision retrieval and native control runner passed offline CI; actual paired native Docker control NOT_RUN.",
+        "Audited native deduplication, native compaction, overflow recovery and deployment-aware token accounting remain open. No live mode authorized."
       ],
-      "external_gate": null
+      "external_gate": null,
+      "next_command": "python3 sofie_context_controls.py --evidence \"$HOME/sofie-m04-evidence/native-context-$(date +%s)\""
     },
     {
       "id": "M04.3",
@@ -3044,6 +3075,10 @@
     {
       "date": "2026-12-17",
       "reason": "M04.2 repository context-selection prototype passed 239/239 tests. Archived baseline and new regression reports; offline-only static Python hints, no semantic completeness claim."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "M04.2 revision-aware local source retrieval and native fixture runner passed 247/247 tests; archives verified. Actual native control still pending. No token savings or model-memory claim."
     }
   ]
 }
