@@ -75,6 +75,12 @@ class RepositoryWorkflowTests(unittest.TestCase):
         self.assertNotIn('files',row['checkpoint']['payload'])
         self.assertEqual(row['artifact_schema'],'repository/v1')
         self.assertEqual(row['charged'],2)
+        from sofie_engine import workflow_summary
+        metrics=workflow_summary(row)['telemetry']
+        self.assertEqual(metrics['budget']['complete_settled_requests'],2)
+        self.assertEqual([x['verification']['status'] for x in metrics['attempts']],['PASS','PASS'])
+        self.assertEqual([x['verification']['observed_cases'] for x in metrics['attempts']],[1,2])
+        self.assertTrue(all(x['candidate_sha256'] for x in metrics['attempts']))
         self.assertIn('+    return 2',wf.review(self.root,rid)['diff'])
         self.assertEqual(len(wf.checkpoints(self.root,rid)),3)
         wf.rewind(self.root,rid,initial)

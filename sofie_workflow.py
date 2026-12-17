@@ -9,7 +9,10 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import sqlite3
+import time
 import uuid
+
+import sofie_telemetry as telemetry
 
 SCHEMA=4
 MAX_BUDGET=128
@@ -319,7 +322,8 @@ def settle_failed(root,rid,aid,*,observed_fail,receipt,verification=None):
         safe={"observed_fail":observed_fail is True,"settled":settled,
               "actual":actual if settled else None,"verification":verification,
               "build_id":receipt.get("build_id"),"execution_control":receipt.get("execution_control"),
-              "context_projection":receipt.get("context_projection")}
+              "context_projection":receipt.get("context_projection"),
+              **telemetry.persist(row,a,receipt,verification,actual)}
         refund=a["allowance"]-actual if settled else 0
         db.execute("UPDATE ve_attempts SET actual=?,status=?,receipt=? WHERE id=?",
                    (actual if settled else None,status,canonical(safe),aid))
@@ -403,7 +407,9 @@ def complete(root,rid,aid,receipt,*,runner=None):
     verified=set(row["checkpoint"]["evidence"]["verified_tasks"])|{a["task_id"]}
     ordered=[t for t in row["binding"]["order"] if t in verified]
     kwargs={} if runner is None else {"runner":runner}
+    started=time.monotonic()
     result=verify(after,row["binding"]["manifest"],view,ordered,**kwargs)
+    result["operation_elapsed_ms"]=round((time.monotonic()-started)*1000,2)
     if result["status"]!="PASS":
         return settle_failed(root,rid,aid,observed_fail=result["status"]=="FAIL"
                              and result.get("container_removed") is True,
@@ -434,7 +440,8 @@ def complete(root,rid,aid,receipt,*,runner=None):
                    (rid,cid,record["parent"],canonical(payload),canonical(evidence)))
         safe={"actual":actual,"build_id":receipt["build_id"],"checkpoint":cid,
               "execution_control":receipt.get("execution_control"),
-              "context_projection":receipt.get("context_projection")}
+              "context_projection":receipt.get("context_projection"),
+              **telemetry.persist(row,a,receipt,result,actual)}
         db.execute("UPDATE ve_attempts SET status='VERIFIED',actual=?,receipt=? WHERE id=?",
                    (actual,canonical(safe),aid))
         charged=latest["charged"]-a["allowance"]+actual
@@ -603,7 +610,9 @@ def complete_repository(root,row,a,receipt,view):
         mappings=row["binding"]["manifest"]["tasks"]
         evaluator={"schema":"repository-evaluator/v1","image_id":verifier.PROJECT_IMAGE,
             "commands":[c for tid in ordered for c in mappings[tid]["evaluator"]["commands"]]}
+        started=time.monotonic()
         result=verifier.repository_verify(parent,base,receipt["candidate_sha256"],evaluator)
+        result["operation_elapsed_ms"]=round((time.monotonic()-started)*1000,2)
     except (ValueError,OSError,KeyError,TypeError):
         return settle_failed(root,rid,aid,observed_fail=False,receipt=receipt)
     if result["status"]!="PASS":
@@ -629,7 +638,10 @@ def complete_repository(root,row,a,receipt,view):
         require(actual is not None,"Repository settlement became uncertain.")
         db.execute("INSERT INTO ve_checkpoints VALUES(?,?,?,?,?)",(rid,cid,record["parent"],canonical(payload),canonical(evidence)))
         db.execute("UPDATE ve_attempts SET status='VERIFIED',actual=?,receipt=? WHERE id=?",
-                   (actual,canonical({"actual":actual,"checkpoint":cid,"candidate_sha256":receipt["candidate_sha256"]}),aid))
+                   (actual,canonical({"actual":actual,"checkpoint":cid,"candidate_sha256":receipt["candidate_sha256"],
+                                      "execution_control":receipt.get("execution_control"),
+                                      "context_projection":receipt.get("context_projection"),
+                                      **telemetry.persist(row,a,receipt,result,actual)}),aid))
         charged=latest["charged"]-a["allowance"]+actual
         status="VERIFIED" if len(ordered)==len(latest["binding"]["order"]) else "READY" if charged<latest["budget"] else "BLOCKED"
         db.execute("UPDATE ve_runs SET head=?,charged=?,status=? WHERE id=?",(cid,charged,status,rid))

@@ -957,10 +957,17 @@
           "revision": "679978f3cee27c68dac355491031d3b8f25a4e3e",
           "path": "docs/spec/M04-TELEMETRY-BUDGETS.md",
           "note": "Sequential local M04.1; reuse existing ledger and gateway, no live inference. CORE-08/10, NFR-04."
+        },
+        {
+          "kind": "telemetry_implementation",
+          "status": "IMPLEMENTED_CI_PENDING",
+          "path": "sofie_telemetry.py",
+          "note": "Existing attempt receipt transaction persists normalized redacted report/hash for success/failure and repository promotion. Workflow summary aggregates provider counters/unknowns and verification timings; no new database or changed admission."
         }
       ],
       "blockers": [
-        "Implement and qualify unified operation telemetry and resource admission; do not enable new live budgets or model routing without qualification."
+        "CI/regression qualification of unified telemetry implementation pending.",
+        "Unified time/step/tool limits and child/auxiliary admission accounting still require implementation and qualification; hard provider token constraints remain unqualified."
       ],
       "external_gate": null
     },

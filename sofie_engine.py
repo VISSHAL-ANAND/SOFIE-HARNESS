@@ -151,7 +151,9 @@ def execute_workflow(root,rid,key,*,builder=None,runner=None,readiness=True):
 
 
 def workflow_summary(row):
+    import sofie_telemetry as telemetry
     attempts=row["attempts"]
+    measurement=telemetry.summarize(row)
     known=sum(a["actual"] for a in attempts if type(a["actual"]) is int)
     return {"run_id":row["id"],"spec_id":row["spec_id"],"status":row["status"],
             "head":row["head"],"verified_tasks":row["checkpoint"]["evidence"]["verified_tasks"],
@@ -160,8 +162,8 @@ def workflow_summary(row):
             "known_upstream_attempts":known,"complete_upstream_attempts":known if all(type(a["actual"]) is int for a in attempts) else None,
             "attempts":[{"task_id":a["task_id"],"attempt_id":a["id"],"status":a["status"],
                          "actual":a["actual"],"allowance":a["allowance"],
-                         "usage":{k:((a["receipt"] or {}).get("execution_control") or {}).get(k) for k in
-                                  ("known_usage","complete_usage","missing_usage")}} for a in attempts],
+                         "usage":report["provider_usage"]} for a,report in zip(attempts,measurement["attempts"])],
+            "telemetry":measurement,
             "project_modified":False,"external_fallback":False}
 
 

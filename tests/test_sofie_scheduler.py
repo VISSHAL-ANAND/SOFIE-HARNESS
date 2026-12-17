@@ -111,6 +111,13 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(out["status"],"VERIFIED")
         self.assertEqual(out["verified_tasks"],["T1","T2"])
         self.assertEqual(out["charged"],6)
+        metrics=out["telemetry"]
+        self.assertEqual(metrics["budget"]["complete_settled_requests"],6)
+        self.assertIsNone(metrics["provider_usage"]["total_tokens"]["complete"])
+        self.assertEqual(metrics["provider_usage"]["total_tokens"]["missing"],6)
+        self.assertEqual([a["verification"]["status"] for a in metrics["attempts"]],["PASS","FAIL","PASS"])
+        self.assertEqual([a["verification"]["observed_cases"] for a in metrics["attempts"]],[1,2,2])
+        self.assertTrue(all(a["verification"]["elapsed_ms"] is not None for a in metrics["attempts"]))
         self.assertEqual([x["limit"] for x in self.calls],[8,6,4])
         self.assertEqual([x["status"] for x in out["attempts"]],["VERIFIED","FAILED","VERIFIED"])
         self.assertEqual(self.calls[2]["initial"]["app.py"],source(1,0))
@@ -161,6 +168,8 @@ class SchedulerTests(unittest.TestCase):
         out=self.run_chain(rid,self.builder([source(1,0),source(1,2)]))
         self.assertEqual(out["status"],"VERIFIED")
         self.assertEqual(out["charged"],8)
+        self.assertEqual(out["telemetry"]["budget"]["complete_settled_requests"],8)
+        self.assertEqual(len(out["telemetry"]["attempts"]),4)
         self.assertEqual(len(wf.checkpoints(self.root,rid)),5)
         self.assert_host_unchanged()
 
