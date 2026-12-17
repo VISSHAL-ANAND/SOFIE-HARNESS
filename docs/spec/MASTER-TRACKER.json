@@ -475,6 +475,19 @@
           "checks": 3,
           "model_requests": 0,
           "note": "Stopped native worker collection, unauthorized mutation rejection, bounded tmpfs storage and cleanup; host unchanged."
+        },
+        {
+          "revision": "a025ba04134d9b965d7045776395db76df6bb556",
+          "kind": "consolidated_local_and_ci",
+          "status": "PASS",
+          "path": "/home/visshal/sofie-m02-evidence/consolidated-final-1797489600/receipt.json",
+          "receipt_sha256": "89b5805b1cdfa68e87e6be1a2d5734be5900af8c82b7bcba7e1694df48f7fbf7",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49988899339",
+          "tests": 170,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "model_requests": 0
         }
       ],
       "blockers": [],
@@ -509,6 +522,19 @@
           },
           "model_requests": 0,
           "note": "Pinned Python command adapter in qualified clean project image; host output oracle, exact candidate/evaluator/image digests; positive PASS, negative FAIL, timeout/background UNKNOWN, cleanup confirmed. Functional isolation, no adversarial same-UID attestation claim."
+        },
+        {
+          "revision": "a025ba04134d9b965d7045776395db76df6bb556",
+          "kind": "consolidated_local_and_ci",
+          "status": "PASS",
+          "path": "/home/visshal/sofie-m02-evidence/consolidated-final-1797489600/receipt.json",
+          "receipt_sha256": "89b5805b1cdfa68e87e6be1a2d5734be5900af8c82b7bcba7e1694df48f7fbf7",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49988899339",
+          "tests": 170,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "model_requests": 0
         }
       ],
       "blockers": [],
@@ -541,6 +567,20 @@
           },
           "model_requests": 0,
           "note": "Version-4 migration and immutable artifact checkpoint payloads in existing SQLite ledger; same reservations, dependency ordering, bounded repair, atomic cumulative promotion, private rewind and review. Six repository fault-control tests plus retained bounded lifecycle coverage. Docker T1 pass, T2 regression fail, repair pass. Live repository execution explicitly blocked pending general shell qualification."
+        },
+        {
+          "revision": "a025ba04134d9b965d7045776395db76df6bb556",
+          "kind": "consolidated_local_and_ci",
+          "status": "PASS",
+          "path": "/home/visshal/sofie-m02-evidence/consolidated-final-1797489600/receipt.json",
+          "receipt_sha256": "89b5805b1cdfa68e87e6be1a2d5734be5900af8c82b7bcba7e1694df48f7fbf7",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49988899339",
+          "tests": 170,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "model_requests": 0,
+          "note": "Seven repository workflow tests, including source above the legacy 8 KiB bound; existing 2 MiB/file and 64 MiB repository bounds used for selected source admission. Existing bounded adapter limits retained."
         }
       ],
       "blockers": [],
@@ -552,14 +592,60 @@
       "depends_on": [
         "M02.5"
       ],
-      "state": "IN_PROGRESS",
+      "state": "BLOCKED_OPERATOR",
       "requirements_owned": [],
       "legacy_tasks_owned": [
         "F1.6"
       ],
-      "evidence": [],
-      "blockers": [],
-      "external_gate": "Actual native environment and separately authorized live request budget; approved existing alias or M00.2 qualification"
+      "evidence": [
+        {
+          "revision": "a025ba04134d9b965d7045776395db76df6bb556",
+          "kind": "consolidated_offline_acceptance",
+          "status": "REPOSITORY_OFFLINE_ACCEPTANCE_PASS",
+          "path": "/home/visshal/sofie-m02-evidence/consolidated-final-1797489600/receipt.json",
+          "receipt_sha256": "89b5805b1cdfa68e87e6be1a2d5734be5900af8c82b7bcba7e1694df48f7fbf7",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49988899339",
+          "tests": 170,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "public_project": {
+            "commit": "a025ba04134d9b965d7045776395db76df6bb556",
+            "tree": "e5a1ff576d11124efc5d930b7719798600f9da87",
+            "files": 106,
+            "bytes": 1355744,
+            "base_manifest_sha256": "5c85f6037ab4088b457159a8f33fc928b4c0c013ba053873d489358552edbcc9",
+            "native_tools": [
+              "glob",
+              "grep",
+              "read",
+              "edit",
+              "read",
+              "write",
+              "shell"
+            ]
+          },
+          "controls": {
+            "candidate": 3,
+            "verifier": 4,
+            "scheduler_attempts": 3,
+            "public_positive": "PASS",
+            "public_negative": "FAIL"
+          },
+          "cleanup": "PASS",
+          "host_apply": false,
+          "model_requests": 0,
+          "live_repository_enabled": false
+        }
+      ],
+      "blockers": [
+        "Live SOFIE inference is not authorized.",
+        "General native shell timeout/background supervisor is not qualified; execute_workflow explicitly rejects repository live execution. Offline pinned-command controls do not establish live safety."
+      ],
+      "external_gate": "Actual native environment and separately authorized live request budget; approved existing alias or M00.2 qualification",
+      "offline_state": "ACCEPTED_SCOPE",
+      "accepted_scope": "Consolidated deterministic offline gate only; live portion remains unaccepted.",
+      "next_command": "python3 sofie_acceptance.py --repository-offline --relay-receipt \"$HOME/sofie-m02-evidence/relay-1797485625/receipt.json\" --evidence \"$HOME/sofie-m02-evidence/consolidated-$(date +%s)\""
     },
     {
       "id": "M03.1",
