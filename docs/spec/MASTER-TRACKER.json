@@ -1250,10 +1250,37 @@
           "ci_manifest": "docs/evidence/test-runs/50101397755-ci.json",
           "report_sha256": "f470ca8853825bc8f21b26a7d957ecb9e5841dbe991cae07230628f48bc5e8dd",
           "scope": "Eight revision-bound retrieval and scripted native control runner unit tests; actual native Docker run not executed."
+        },
+        {
+          "kind": "operator_reported_native_context_control",
+          "revision": "ec2d625eb9f99bc4d80c4ec8e95feafb1f443e01",
+          "status": "PASS",
+          "scope": "Scripted native retrieval only; operator terminal output, not independently rerun.",
+          "actual_upstream_attempts": 0,
+          "model_inference": false,
+          "runtime_image": "sha256:cfbf041ffb1879f4042dbfa4a5a23a6c62faeedb01bf03e8115a9c6868d1abf2",
+          "project_image": "sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7",
+          "runner_sha256": "4e7b8046b104035ce1fa3a52b193040af4a41ee684b02d0ced52bf5a1a01644e",
+          "adapter_sha256": "d7a0353b51c03bb55d25939e25ae15315a96f06d7a2c0731a283355285d8ffe3",
+          "controls": [
+            "verbatim",
+            "selected"
+          ],
+          "mock_requests_accepted": 10,
+          "tool_failures": 0,
+          "blocked_fetches": 6,
+          "protected_bytes_preserved": true,
+          "worker_and_workspace_removed": true,
+          "candidate_content_sha256": "f617a098b4707cf034bb6a40afa161c1ab91ac3e8135b21431592fa190d2162d",
+          "aggregate_request_bytes": {
+            "verbatim": 48239,
+            "selected": 49784
+          },
+          "provider_token_savings": null,
+          "note": "Selected fixture adds 1545 serialized bytes (~3.2%); no token or quality claim."
         }
       ],
       "blockers": [
-        "Revision retrieval and native control runner passed offline CI; actual paired native Docker control NOT_RUN.",
         "Audited native deduplication, native compaction, overflow recovery and deployment-aware token accounting remain open. No live mode authorized."
       ],
       "external_gate": null,
@@ -3079,6 +3106,10 @@
     {
       "date": "2026-12-17",
       "reason": "M04.2 revision-aware local source retrieval and native fixture runner passed 247/247 tests; archives verified. Actual native control still pending. No token savings or model-memory claim."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "Record operator-reported paired native retrieval PASS at ec2d625. M04.2 remains IN_PROGRESS; no token savings or model quality claim. Next slice native compaction."
     }
   ]
 }
