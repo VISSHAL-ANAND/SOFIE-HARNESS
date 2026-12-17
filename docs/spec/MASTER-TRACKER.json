@@ -751,12 +751,34 @@
       "depends_on": [
         "M02.6"
       ],
-      "state": "READY",
+      "state": "IN_PROGRESS",
       "requirements_owned": [],
       "legacy_tasks_owned": [],
-      "evidence": [],
-      "blockers": [],
-      "external_gate": "Matched environment/model authorization and evaluator pin"
+      "evidence": [
+        {
+          "kind": "agent_documentation_reconciliation",
+          "revision": "6cfd759f9ce48587d25e2562bb383b2e24b02717",
+          "status": "COMMITTED",
+          "files": [
+            "AGENTS.md",
+            "CLAUDE.md",
+            "README.md"
+          ],
+          "note": "Reviewed supplied instruction files against current master plan; no application behavior changed."
+        },
+        {
+          "kind": "matched_comparison_candidate",
+          "status": "IMPLEMENTED_NOT_QUALIFIED",
+          "path": "docs/spec/M03-EXPLORATORY-COMPARISON.md",
+          "note": "Reuse historical native CLI common policy; prior SDK vs stock catalog mismatch blocks full-harness equivalence. Current retained image offline readiness runner implemented; no inference."
+        }
+      ],
+      "blockers": [
+        "Current retained-image stock CLI readiness and actual tool schema matching pending.",
+        "Common guarded live transport, exact matched sampling and budget-stop treatment qualification pending; no live quota authorized."
+      ],
+      "external_gate": "Matched environment/model authorization and evaluator pin",
+      "next_command": "python3 sofie_benchmark_preflight.py --evidence \"$HOME/sofie-m03-evidence/cli-$(date +%s)\""
     },
     {
       "id": "M03.2",
@@ -2584,6 +2606,10 @@
     {
       "date": "2026-12-17",
       "reason": "M02 closed within scope; record successful Code smoke and preserve prior Think outcomes. M03.1 READY, not started. Formal release gates unchanged."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "Reconciled AGENTS/CLAUDE with master plan; began M03.1 candidate and local credential-free matched CLI readiness. No benchmark inference, no acceptance or roadmap change."
     }
   ]
 }

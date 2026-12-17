@@ -1,0 +1,24 @@
+# M03.1 — matched exploratory comparison candidate (not frozen)
+
+2026-12-17 | No live inference authorized by this document.
+
+## Decision and scope
+
+The accepted M02 task is a smoke, not a baseline. Historical SymPy stock CLI runs used a different image/task and observed seven advertised tools versus six in the SDK; they are not compatible with a full-harness matched comparison. Reuse their unmodified CLI startup, JSON event parsing and budget-control methodology, not their timings.
+
+First comparison is a **component-level stock OpenCode vs SOFIE execution-control intervention**: both arms use the identical unmodified pinned native CLI, common restrictive provider transport, isolation, command/path allowlist, evaluator, prompt, schema catalog, request/output/time limits and telemetry. A rejects over-cap requests and allows bounded native settlement; B adds supervised stop on budget denial, as in the prior matched fixture. The common watchdog is a safety ceiling, not a performance target. No context rewriting or routing in this first pair. This is not a comparison of all SDK/product features; no unrestricted-stock claim. A full SDK-vs-CLI comparison requires equal effective tools and explicit treatment definition first.
+
+## Candidate inputs
+
+- Fresh exploratory task (not holdout): implement clamp(value, lower, upper) with inclusive bounds and ValueError for reversed bounds in the public pypa/sampleproject source. Same familiar small repository as M02, different task, no external gold patch; public familiarity/contamination possible. Use exact commit 621e4974ca25ce531773def586ba3ed8e736b3fc, tree c7d439931f56fa21023a7a0e615b91f5699c1827. MIT license verified from the source before live freeze. Only src/sample/simple.py writable, all other source and tests unchanged.
+- Task text, approved syntax command, evaluator and offline preflight in sofie_benchmark_preflight.py. The evaluator is host-owned, independent, functional and rejects the unmodified base. Fixture patch is synthetic for readiness only; never disclose fixture solution or evaluator to live generation.
+- OpenCode v2.5.1 / d98c6c183c72d0f9aa66108721b2a27c04936df2; Bun 1.4.4; retained runtime image sha256:cfbf041ffb1879f4042dbfa4a5a23a6c62faeedb01bf03e8115a9c6868d1abf2 and independent project image sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7. Same host, fresh isolated workspace and session per arm. No new image build planned unless current CLI dependencies fail qualification.
+- Proposed model sofie-code-0 only, same authorized gateway and alias, no fallback. Underlying serving revision/quantization/context and quota still unknown. Proposed common context setting 8192 (local configuration, not provider limit), temperature 0, top_p 1, no seed unless provider accepts and both arms match. Verify actual transmitted settings and response identity before freezing; do not assume server honors sampling.
+- Proposed 6 upstream attempts per arm, 4096 maximum requested output tokens/request, 131072 body bytes, serial admission, 180 seconds worker ceiling, pinned syntax command 10 s max. Maximum 12 upstream attempts for one pair, 49,152 requested output tokens upper bound (input usage additional, provider compliance not assumed). Separate authorization required; no automatic reruns.
+- Fix deterministic pair order using a recorded seed before live; proposed A then B for the initial pair, reverse on any separately approved later repetition. Same prompt and schemas, record actual latency, request count, token completeness, tool outcomes, resource ceiling, candidate/evaluator digest and cleanup. Preserve failures/unknowns; no improvement inference from one pair, no comparison of incomplete usage totals.
+
+## Current offline gate
+
+Run `python3 sofie_benchmark_preflight.py --evidence PRIVATE_NEW_DIRECTORY` on the retained images. Two fresh synthetic stock CLI fixtures use identical source/configuration and read/edit/shell; capture actual advertised catalog hash, observed request fields, native outcomes and independent candidate results. The unchanged candidate must FAIL. No treatment applied in these two mock runs; this is a startup, scope and matching check, not a comparative outcome. Source and image identities and receipt retained; no keys or inference.
+
+Remaining M03.1: inspect current CLI catalog, qualify common live host relay and deny controls (including the extra worktree tool if advertised: same exposure both arms, never execute unauthorized calls), deadline/cleanup and supervised stop treatment on current environment; freeze exact runner hashes, transmitted sampling/config, task/evaluator and order; review license and obtain model/quota authorization for M03.2 separately. If common effective policy cannot be proven, block instead of silently relaxing it. No M03.2 until M03.1 accepted. Holdout/tuning split remains M03.3.
