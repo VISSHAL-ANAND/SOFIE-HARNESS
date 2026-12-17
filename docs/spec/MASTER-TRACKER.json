@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
   "plan_revision": "1.0",
-  "as_of": "2026-12-16",
+  "as_of": "2026-12-17",
   "approval": "OPERATOR_AUTHORIZED_EXECUTION",
   "plan": "MASTER-EXECUTION-PLAN.md",
   "status_authority": "This file; update with evidence at end of every work session",
   "current_branch": "repository-engineering-v1",
   "base_code": "a46857531cb5c0b0de1d1f626afdba66a8bee204",
-  "next_ready": "M02.3",
+  "next_ready": "M02.6",
   "current_gate": "M02",
   "status_legend": {
     "READY": "eligible after plan approval",
@@ -457,7 +457,7 @@
       "depends_on": [
         "M02.2"
       ],
-      "state": "IN_PROGRESS",
+      "state": "ACCEPTED_SCOPE",
       "requirements_owned": [],
       "legacy_tasks_owned": [],
       "evidence": [
@@ -467,11 +467,17 @@
           "status": "PASS",
           "url": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49985387343",
           "note": "Candidate archive validation and artifact unit controls passed. Docker storage and actual stopped collection pending."
+        },
+        {
+          "kind": "local_docker_controls",
+          "status": "CANDIDATE_COLLECTION_PASS",
+          "path": "/home/visshal/sofie-m02-evidence/candidate-1797486573/receipt.json",
+          "checks": 3,
+          "model_requests": 0,
+          "note": "Stopped native worker collection, unauthorized mutation rejection, bounded tmpfs storage and cleanup; host unchanged."
         }
       ],
-      "blockers": [
-        "Local Docker named tmpfs volume and stopped-worker collection must be proven. If storage persistence or bound fails, block candidate collection."
-      ],
+      "blockers": [],
       "external_gate": null,
       "execution_base": "647cd98b08deda2eadd99316d3881535eda90c2e"
     },
@@ -481,7 +487,7 @@
       "depends_on": [
         "M02.3"
       ],
-      "state": "PENDING",
+      "state": "ACCEPTED_SCOPE",
       "requirements_owned": [
         "COR-03",
         "COR-07"
@@ -489,17 +495,32 @@
       "legacy_tasks_owned": [
         "F3.4"
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "local_docker_controls",
+          "status": "REPOSITORY_VERIFIER_PASS",
+          "path": "/home/visshal/sofie-m02-evidence/verifier-1797487200/receipt.json",
+          "controls": 4,
+          "offline_regression": {
+            "tests": 160,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "model_requests": 0,
+          "note": "Pinned Python command adapter in qualified clean project image; host output oracle, exact candidate/evaluator/image digests; positive PASS, negative FAIL, timeout/background UNKNOWN, cleanup confirmed. Functional isolation, no adversarial same-UID attestation claim."
+        }
+      ],
       "blockers": [],
       "external_gate": null
     },
     {
       "id": "M02.5",
-      "deliverable": "Integrate repository artifact pointers and evaluator with existing scheduler and SQLite migration; dependency order, scoped changes, durable reservations, bounded repair, atomic promotion, stale checks, private rewind and review. Fault injection: kill, failed cleanup, corrupted artifact, budget exhaustion, competing admission, regression, migration/rollback. Retain bounded W1–W6 adapter tests.",
+      "deliverable": "Integrate repository artifact pointers and evaluator with existing scheduler and SQLite migration; dependency order, scoped changes, durable reservations, bounded repair, atomic promotion, stale checks, private rewind and review. Fault injection: kill, failed cleanup, corrupted artifact, budget exhaustion, competing admission, regression, migration/rollback. Retain bounded W1\u2013W6 adapter tests.",
       "depends_on": [
         "M02.4"
       ],
-      "state": "PENDING",
+      "state": "ACCEPTED_SCOPE",
       "requirements_owned": [
         "SEC-05"
       ],
@@ -507,7 +528,21 @@
         "F1.4",
         "F3.6"
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "local_sqlite_docker_controls",
+          "status": "REPOSITORY_WORKFLOW_PASS",
+          "path": "/home/visshal/sofie-m02-evidence/workflow-1797488100/receipt.json",
+          "offline_regression": {
+            "tests": 169,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "model_requests": 0,
+          "note": "Version-4 migration and immutable artifact checkpoint payloads in existing SQLite ledger; same reservations, dependency ordering, bounded repair, atomic cumulative promotion, private rewind and review. Six repository fault-control tests plus retained bounded lifecycle coverage. Docker T1 pass, T2 regression fail, repair pass. Live repository execution explicitly blocked pending general shell qualification."
+        }
+      ],
       "blockers": [],
       "external_gate": null
     },
@@ -517,7 +552,7 @@
       "depends_on": [
         "M02.5"
       ],
-      "state": "PENDING",
+      "state": "IN_PROGRESS",
       "requirements_owned": [],
       "legacy_tasks_owned": [
         "F1.6"
@@ -1891,7 +1926,7 @@
     {
       "id": "P0.1",
       "deliverable": "Pinned OpenCode source audit: lifecycle, providers, context, tools, SDK/plugin contracts, policy, persistence, license; execute SDK/HTTP mock probes and upstream smoke tests",
-      "original_dependencies": "—",
+      "original_dependencies": "\u2014",
       "original_acceptance": "Source-linked audit and actual runtime receipts; distinguish fixture tests from full integration",
       "owner": "M00.1",
       "formal_verdict": "UNKNOWN"
@@ -1899,7 +1934,7 @@
     {
       "id": "P0.2",
       "deliverable": "Detailed Kiro capability gap matrix for all seven groups, publicly documented behavior and acceptance scenarios",
-      "original_dependencies": "—",
+      "original_dependencies": "\u2014",
       "original_acceptance": "Reviewed reuse/extend/build mapping; no unsupported parity claim",
       "owner": "M00.1",
       "formal_verdict": "UNKNOWN"
@@ -1907,14 +1942,14 @@
     {
       "id": "P0.3",
       "deliverable": "Literature and related-harness review: Kiro, OpenCode, Freehand, Gas Town/Gas City, SWE-agent, OpenHands, Aider, Spec Kit and relevant papers",
-      "original_dependencies": "—",
+      "original_dependencies": "\u2014",
       "original_acceptance": "Primary-source references, comparable methods, research hypotheses, limitations; no novelty assertion without review",
       "owner": "M00.1",
       "formal_verdict": "UNKNOWN"
     },
     {
       "id": "P0.4",
-      "deliverable": "SOFIE deployment qualification per model/quantization (Q01–Q09)",
+      "deliverable": "SOFIE deployment qualification per model/quantization (Q01\u2013Q09)",
       "original_dependencies": "Approved institutional details and access; P0.1 mock readiness",
       "original_acceptance": "Actual protocol, token/context/tool/error measurements, authorized catalog",
       "owner": "M00.2",
@@ -1931,7 +1966,7 @@
     {
       "id": "P0.6",
       "deliverable": "Compare plugin-only, embedded SDK and minimal patch/fork; prototype enforcement, state and restart",
-      "original_dependencies": "P0.1–P0.5",
+      "original_dependencies": "P0.1\u2013P0.5",
       "original_acceptance": "ADR supported by executable tests and maintenance assessment",
       "owner": "M00.1",
       "formal_verdict": "UNKNOWN"
@@ -1939,7 +1974,7 @@
     {
       "id": "P0.7",
       "deliverable": "Review this master spec, resolve open questions, approve targets and implementation contracts",
-      "original_dependencies": "P0.1–P0.6",
+      "original_dependencies": "P0.1\u2013P0.6",
       "original_acceptance": "Versioned approved spec/design/tasks/verification, reviewed threat model and traceability",
       "owner": "M00.3",
       "formal_verdict": "UNKNOWN"
@@ -1987,7 +2022,7 @@
     {
       "id": "F1.6",
       "deliverable": "Local end-to-end CLI agent smoke test with approved SOFIE deployment and independent evaluator",
-      "original_dependencies": "F1.2–F1.5",
+      "original_dependencies": "F1.2\u2013F1.5",
       "original_acceptance": "CORE-01/03/10/11, NFR-01",
       "owner": "M02.6",
       "formal_verdict": "UNKNOWN"
@@ -2035,7 +2070,7 @@
     {
       "id": "F2.6",
       "deliverable": "Paired pilot ablations and regression checks; retain only evidence-supported optimizations",
-      "original_dependencies": "F2.2–F2.5",
+      "original_dependencies": "F2.2\u2013F2.5",
       "original_acceptance": "RES-02/03/04/05",
       "owner": "M04.5",
       "formal_verdict": "UNKNOWN"
@@ -2090,9 +2125,9 @@
     },
     {
       "id": "F3.7",
-      "deliverable": "End-to-end intent → requirements → analysis → design → plan → implementation → independent verification; review/export",
-      "original_dependencies": "F3.2–F3.6",
-      "original_acceptance": "SPEC-01–08, COR-01–07",
+      "deliverable": "End-to-end intent \u2192 requirements \u2192 analysis \u2192 design \u2192 plan \u2192 implementation \u2192 independent verification; review/export",
+      "original_dependencies": "F3.2\u2013F3.6",
+      "original_acceptance": "SPEC-01\u201308, COR-01\u201307",
       "owner": "M05.5",
       "formal_verdict": "UNKNOWN"
     },
@@ -2147,8 +2182,8 @@
     {
       "id": "F4.7",
       "deliverable": "Combined extension, permission and multi-agent regression suite",
-      "original_dependencies": "F4.2–F4.6",
-      "original_acceptance": "AGT-01–06, EXT-01–06, SEC-01–08",
+      "original_dependencies": "F4.2\u2013F4.6",
+      "original_acceptance": "AGT-01\u201306, EXT-01\u201306, SEC-01\u201308",
       "owner": "M07.5",
       "formal_verdict": "UNKNOWN"
     },
@@ -2187,7 +2222,7 @@
     {
       "id": "F5.5",
       "deliverable": "Quota reservation, usage reporting, authorized audit/retention/export",
-      "original_dependencies": "F5.1–F5.4",
+      "original_dependencies": "F5.1\u2013F5.4",
       "original_acceptance": "GOV-03/04/05, SEC-07, NFR-04",
       "owner": "M09.2",
       "formal_verdict": "UNKNOWN"
@@ -2203,8 +2238,8 @@
     {
       "id": "F5.7",
       "deliverable": "Tenant isolation, incident/backup/restore rehearsal and operator review",
-      "original_dependencies": "F5.2–F5.6",
-      "original_acceptance": "CLD-01–06, SEC-01–08, GOV-01–05",
+      "original_dependencies": "F5.2\u2013F5.6",
+      "original_acceptance": "CLD-01\u201306, SEC-01\u201308, GOV-01\u201305",
       "owner": "M09.3",
       "formal_verdict": "UNKNOWN"
     },
@@ -2236,7 +2271,7 @@
       "id": "F6.4",
       "deliverable": "Complete all 70 requirement acceptance records, CI, upgrade/rollback, dependency/quality review",
       "original_dependencies": "G5, F6.3",
-      "original_acceptance": "All mandatory IDs; NFR-01–05",
+      "original_acceptance": "All mandatory IDs; NFR-01\u201305",
       "owner": "M10.4",
       "formal_verdict": "UNKNOWN"
     },

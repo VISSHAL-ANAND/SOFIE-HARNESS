@@ -66,7 +66,7 @@ class WorkflowTests(unittest.TestCase):
         before=self.sid
         self.assertEqual(sofie.get_session(self.root,before)["task"],"Implement two functions")
         with sqlite3.connect(path) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],3)
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],wf.SCHEMA)
             self.assertIsNotNone(db.execute("SELECT name FROM sqlite_master WHERE name='ve_runs'").fetchone())
         self.assertEqual(sofie.get_session(self.root,before)["status"],"PENDING")
 
@@ -75,6 +75,7 @@ class WorkflowTests(unittest.TestCase):
         self.reserve(rid)
         path=self.root/".sofie/state.sqlite3"
         with sqlite3.connect(path) as db:
+            db.execute("ALTER TABLE ve_runs DROP COLUMN artifact_schema")
             db.execute("ALTER TABLE ve_runs DROP COLUMN epoch")
             db.execute("ALTER TABLE ve_attempts DROP COLUMN epoch")
             db.execute("PRAGMA user_version=2")

@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/verified-execution-offline.yml"
       - "sofie*.py"
+      - "docs/spec/MASTER-TRACKER.json"
       - "runtime/**"
       - "tests/test_sofie*.py"
 permissions:

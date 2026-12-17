@@ -94,14 +94,22 @@ class Fixture:
         out.headers["Content-Type"]=mime
         return out
 
-def control(image,mode,adapter, *, workspace_volume=None, stopped_collector=None):
+def control(image,mode,adapter, *, workspace_volume=None, stopped_collector=None, profile=None):
     stop=threading.Event()
     fixture=Fixture(mode,stop)
+    if profile is not None:
+        if mode!="positive" or workspace_volume is None:
+            raise ValueError("Repository profile requires seeded positive offline control")
+        fixture.steps=profile["steps"]
     # In the SDK denial control only, permit the response through the host
     # guard to prove the independent SDK rejects the write. No real task data.
     writable=["target.py","readonly.py"] if mode=="sdk_deny" else ["target.py"]
     commands=[SLOW] if mode=="timeout" else [NORMAL]
-    policy=RepositoryPolicy(["target.py","readonly.py"],writable,commands)
+    if profile is not None:
+        writable=[profile["target"]]
+        commands=[profile["command"]]
+    policy=RepositoryPolicy(["target.py","readonly.py"] if profile is None else
+                            [profile["target"],profile["protected"]],writable,commands)
     controller=relay.ProductController(len(fixture.steps)+1)
     with tempfile.TemporaryDirectory(prefix="sofie-native-relay-") as tmp:
         os.chmod(tmp,0o711)
@@ -120,6 +128,11 @@ def control(image,mode,adapter, *, workspace_volume=None, stopped_collector=None
                     if "const seeded=false" not in source:
                         raise RuntimeError("adapter seed binding failed")
                     source=source.replace("const seeded=false","const seeded=true",1)
+                if profile is not None:
+                    start=source.index("const profile=")
+                    end=source.index("\n",start)
+                    source=source[:start]+"const profile="+json.dumps({k:profile[k] for k in
+                        ("target","protected","original","final","protectedBytes")})+source[end:]
                 result=worker(image,["bun","-e",source],seconds=90,
                               relay_dir=tmp,stop_event=stop,workspace_volume=workspace_volume,
                               stopped_collector=stopped_collector,

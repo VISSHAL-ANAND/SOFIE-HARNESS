@@ -11,7 +11,7 @@ import json
 import sqlite3
 import uuid
 
-SCHEMA=3
+SCHEMA=4
 MAX_BUDGET=128
 MAX_ATTEMPT=8
 MAX_SNAPSHOT=65536
@@ -90,8 +90,11 @@ def migrate(db):
                 if "epoch" not in columns:
                     db.execute("ALTER TABLE "+table+" ADD COLUMN epoch INTEGER NOT NULL DEFAULT 0 CHECK(epoch>=0)")
             db.execute("PRAGMA user_version=3")
-        elif version!=SCHEMA:
+        elif version not in (3,SCHEMA):
             raise WorkflowError("Unsupported project state schema.")
+        if version in (1,2,3):
+            db.execute("ALTER TABLE ve_runs ADD COLUMN artifact_schema TEXT NOT NULL DEFAULT 'bounded/v1' CHECK(artifact_schema IN ('bounded/v1','repository/v1'))")
+            db.execute("PRAGMA user_version=4")
         db.commit()
     except BaseException:
         db.rollback()
@@ -168,11 +171,16 @@ def read_checkpoint(db,rid,cid):
     require(row is not None,"Missing checkpoint.")
     record={"parent":row["parent"],"payload":json.loads(row["payload"]),"evidence":json.loads(row["evidence"])}
     require(digest(record)==cid,"Checkpoint integrity mismatch.")
-    require(snapshot_payload(record["payload"]["files"])==record["payload"],"Snapshot integrity mismatch.")
+    if record["payload"].get("schema")=="repository-checkpoint/v1":
+        from pathlib import Path
+        path=db.execute("PRAGMA database_list").fetchone()[2]
+        repository_files(Path(path).parent.parent,record["payload"])
+    else:
+        require(snapshot_payload(record["payload"]["files"])==record["payload"],"Snapshot integrity mismatch.")
     return record
 
 
-def create(root,view,manifest,files,policy,identity,budget):
+def create(root,view,manifest,files,policy,identity,budget,*,repository_base=None):
     """Internal admission; caller holds the spec session lock and approves the manifest."""
     from sofie_spec import load
     from sofie_repository import snapshot
@@ -185,10 +193,26 @@ def create(root,view,manifest,files,policy,identity,budget):
     require(policy==ExecutionPolicy(current["model"],policy.get("context_policy")).receipt(),
             "Invalid execution policy binding.")
     require(snapshot(root,current["scope"])==files,"Source changed before admission.")
-    validate_manifest(manifest,current)
+    if repository_base is None:
+        validate_manifest(manifest,current)
+    else:
+        validate_repository_mapping(manifest,current)
     require(identity==current_identity(),"Execution environment identity mismatch.")
     binding=binding_for(current,manifest,files,policy,identity)
     payload=snapshot_payload(files)
+    if repository_base is not None:
+        import sofie_artifacts as artifacts
+        import sofie_git_snapshot as snap
+        snap.validate_snapshot(repository_base)
+        require(snap.resolve_head(root)==repository_base.commit,"Repository HEAD changed before admission.")
+        entries={e.path:e.data for e in repository_base.entries}
+        require(all(entries.get(k)==v.encode() for k,v in files.items()),"Approved files differ from committed source.")
+        parent=root/".sofie"/"artifacts"
+        parent.mkdir(mode=0o700,exist_ok=True)
+        artifacts.publish(repository_base,parent,repository_base.digest())
+        binding["repository"]={"base_manifest_sha256":repository_base.digest(),"commit":repository_base.commit}
+        payload={"schema":"repository-checkpoint/v1","base_manifest_sha256":repository_base.digest(),
+                 "candidate_sha256":None}
     initial,record=checkpoint(None,payload,{"verified_tasks":[],"checks":[]})
     rid=uuid.uuid4().hex
     with transaction(root) as db:
@@ -199,6 +223,8 @@ def create(root,view,manifest,files,policy,identity,budget):
                    (rid,view["spec_id"],canonical(binding),digest(binding),initial,initial,budget,now()))
         db.execute("INSERT INTO ve_checkpoints VALUES(?,?,?,?,?)",
                    (rid,initial,None,canonical(record["payload"]),canonical(record["evidence"])))
+        if repository_base is not None:
+            db.execute("UPDATE ve_runs SET artifact_schema='repository/v1' WHERE id=?",(rid,))
         event(db,rid,"CREATED")
     return rid
 
@@ -226,7 +252,12 @@ def assert_current(root,row,identity):
             "Working tree changed; workflow is stale.")
     require(identity==binding["environment"] and identity==current_identity(),"Execution environment changed.")
     require(digest(binding["manifest"])==binding["manifest_sha256"],"Manifest integrity mismatch.")
-    validate_manifest(binding["manifest"],view)
+    if "repository" in binding:
+        import sofie_git_snapshot as snap
+        require(snap.resolve_head(root)==binding["repository"]["commit"],"Repository HEAD changed.")
+        validate_repository_mapping(binding["manifest"],view)
+    else:
+        validate_manifest(binding["manifest"],view)
     return view
 
 
@@ -359,6 +390,8 @@ def complete(root,rid,aid,receipt,*,runner=None):
         a=active_attempt(db,row,aid)
         view=assert_current(root,row,current)
         row["checkpoint"]=read_checkpoint(db,rid,row["head"])
+    if "repository" in row["binding"]:
+        return complete_repository(root,row,a,receipt,view)
     if receipt.get("status")!="CANDIDATE_READY":
         return settle_failed(root,rid,aid,observed_fail=False,receipt=receipt)
     try:
@@ -418,7 +451,7 @@ def checkpoints(root,rid):
             cid=item["id"]
             cp=read_checkpoint(db,rid,cid)
             items.append({"id":cid,"parent":cp["parent"],"head":cid==row["head"],
-                          "verified_tasks":cp["evidence"]["verified_tasks"],"hashes":cp["payload"]["hashes"]})
+                          "verified_tasks":cp["evidence"]["verified_tasks"],"hashes":checkpoint_hashes(root,cp["payload"])})
         return items
 
 
@@ -430,7 +463,15 @@ def review(root,rid):
         assert_current(root,row,identity())
         initial=read_checkpoint(db,rid,row["initial_head"])
         head=read_checkpoint(db,rid,row["head"])
-        diff=review_diff(initial["payload"]["files"],head["payload"]["files"])
+        if "repository" in row["binding"]:
+            import sofie_candidate as candidate
+            import sofie_artifacts as artifacts
+            payload=head["payload"]
+            base=artifacts.load(root/".sofie"/"artifacts",payload["base_manifest_sha256"])
+            diff=(candidate.load(root/".sofie"/"artifacts",base,payload["candidate_sha256"])[2].decode()
+                  if payload["candidate_sha256"] else "")
+        else:
+            diff=review_diff(initial["payload"]["files"],head["payload"]["files"])
         return {"run_id":rid,"head":row["head"],"status":row["status"],
                 "verified_tasks":head["evidence"]["verified_tasks"],
                 "diff":diff,"diff_sha256":hashlib.sha256(diff.encode()).hexdigest(),
@@ -490,3 +531,105 @@ def abandon(root,rid):
         event(db,rid,"ABANDONED")
         return {"run_id":rid,"status":"STALE","charged":row["charged"],
                 "project_modified":False}
+
+
+
+def validate_repository_mapping(manifest,view):
+    from sofie_verifier import validate_repository_evaluator
+    require(type(manifest) is dict and set(manifest)=={"schema","tasks"}
+            and manifest["schema"]=="repository-workflow-evaluator/v1", "Invalid repository evaluator mapping.")
+    tasks={t["id"]:t for t in view["document"]["tasks"]}
+    require(type(manifest["tasks"]) is dict and set(manifest["tasks"])==set(tasks),
+            "Missing cumulative repository task acceptance.")
+    seen=set()
+    deadline=0
+    for tid,m in manifest["tasks"].items():
+        require(type(m) is dict and set(m)=={"requirements","evaluator"}
+                and m["requirements"]==tasks[tid]["requirements"],"Missing repository requirement mapping.")
+        for c in validate_repository_evaluator(m["evaluator"]):
+            require(c["id"] not in seen,"Duplicate cumulative repository check.")
+            seen.add(c["id"])
+            deadline+=c["timeout"]
+    require(len(seen)<=16 and deadline<=20,"Cumulative repository evaluator exceeds bound.")
+
+
+def repository_files(root,payload):
+    import sofie_artifacts as artifacts
+    import sofie_candidate as candidate
+    require(type(payload) is dict and set(payload)=={"schema","base_manifest_sha256","candidate_sha256"}
+            and payload["schema"]=="repository-checkpoint/v1","Invalid repository checkpoint.")
+    parent=root/".sofie"/"artifacts"
+    base=artifacts.load(parent,payload["base_manifest_sha256"])
+    if payload["candidate_sha256"] is None:
+        return {e.path:e.data for e in base.entries}
+    return candidate.load(parent,base,payload["candidate_sha256"])[1]
+
+
+def checkpoint_hashes(root,payload):
+    if payload.get("schema")=="repository-checkpoint/v1":
+        return {k:hashlib.sha256(v).hexdigest() for k,v in repository_files(root,payload).items()}
+    return payload["hashes"]
+
+
+def complete_repository(root,row,a,receipt,view):
+    """Same ledger, reservations and atomic head switch; artifacts precede SQL.
+
+    Internal offline admission only until the general native shell supervisor is
+    qualified. Expected evaluator inputs never enter the builder transport.
+    """
+    import sofie_artifacts as artifacts
+    import sofie_candidate as candidate
+    import sofie_verifier as verifier
+    rid,aid=row["id"],a["id"]
+    task=next(t for t in row["binding"]["tasks"] if t["id"]==a["task_id"])
+    parent=root/".sofie"/"artifacts"
+    try:
+        require(receipt.get("status")=="REPOSITORY_CANDIDATE_READY"
+                and receipt.get("attempt_id")==aid and receipt.get("max_requests")==a["allowance"]
+                and settled_usage(receipt,a["allowance"]) is not None,"Unsettled repository attempt.")
+        base=artifacts.load(parent,row["binding"]["repository"]["base_manifest_sha256"])
+        doc,after,_=candidate.load(parent,base,receipt["candidate_sha256"])
+        from sofie_repository_controls import IMAGE
+        require(doc["attempt_id"]==aid and doc["image_id"]==IMAGE
+                and receipt.get("image_id")==IMAGE and doc["worker_id"]==receipt.get("worker_id"),
+                "Repository candidate attempt mismatch.")
+        before=repository_files(root,row["checkpoint"]["payload"])
+        require(set(before)==set(after) and all(after[k]==v or k in task["files"] for k,v in before.items()),
+                "Repository candidate changed files outside current task.")
+        verified=set(row["checkpoint"]["evidence"]["verified_tasks"])|{a["task_id"]}
+        ordered=[tid for tid in row["binding"]["order"] if tid in verified]
+        mappings=row["binding"]["manifest"]["tasks"]
+        evaluator={"schema":"repository-evaluator/v1","image_id":verifier.PROJECT_IMAGE,
+            "commands":[c for tid in ordered for c in mappings[tid]["evaluator"]["commands"]]}
+        result=verifier.repository_verify(parent,base,receipt["candidate_sha256"],evaluator)
+    except (ValueError,OSError,KeyError,TypeError):
+        return settle_failed(root,rid,aid,observed_fail=False,receipt=receipt)
+    if result["status"]!="PASS":
+        return settle_failed(root,rid,aid,observed_fail=result["status"]=="FAIL"
+                             and result["container_removed"] is True,receipt=receipt,verification=result)
+    require(result["container_removed"] is True and result["candidate_sha256"]==receipt["candidate_sha256"]
+            and result["manifest_sha256"]==digest(evaluator)
+            and [c["id"] for c in result["checks"]]==[c["id"] for c in evaluator["commands"]]
+            and all(c["status"]=="PASS" for c in result["checks"]),"Incomplete repository verification.")
+    payload={"schema":"repository-checkpoint/v1","base_manifest_sha256":base.digest(),
+             "candidate_sha256":receipt["candidate_sha256"]}
+    evidence={"verified_tasks":ordered,"checks":result["checks"],"verification":result,"attempt_id":aid,
+              "binding_hash":row["binding_hash"]}
+    cid,record=checkpoint(row["head"],payload,evidence)
+    with transaction(root) as db:
+        latest=run_row(db,rid)
+        active_attempt(db,latest,aid)
+        assert_current(root,latest,verifier.identity())
+        require(latest["binding_hash"]==row["binding_hash"] and latest["head"]==row["head"],"Stale repository promotion.")
+        # Rehash after evaluation immediately before committing the pointer.
+        require(repository_files(root,payload)==after,"Repository artifact changed during evaluation.")
+        actual=settled_usage(receipt,a["allowance"])
+        require(actual is not None,"Repository settlement became uncertain.")
+        db.execute("INSERT INTO ve_checkpoints VALUES(?,?,?,?,?)",(rid,cid,record["parent"],canonical(payload),canonical(evidence)))
+        db.execute("UPDATE ve_attempts SET status='VERIFIED',actual=?,receipt=? WHERE id=?",
+                   (actual,canonical({"actual":actual,"checkpoint":cid,"candidate_sha256":receipt["candidate_sha256"]}),aid))
+        charged=latest["charged"]-a["allowance"]+actual
+        status="VERIFIED" if len(ordered)==len(latest["binding"]["order"]) else "READY" if charged<latest["budget"] else "BLOCKED"
+        db.execute("UPDATE ve_runs SET head=?,charged=?,status=? WHERE id=?",(cid,charged,status,rid))
+        event(db,rid,"PROMOTED",aid)
+    return status

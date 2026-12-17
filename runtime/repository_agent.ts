@@ -9,6 +9,7 @@ const workspace="/workspace"
 const allowed=new Set(["read","glob","grep","edit","write","shell"])
 const mode=process.argv[2]
 const seeded=false
+const profile={target:"target.py",protected:"readonly.py",original:"VALUE = 'SOFIE_ORIGINAL'\n",final:"VALUE = 'SOFIE_FINAL'\n",protectedBytes:"PROTECTED = 1\n"}
 check(["positive","sdk_deny","timeout"].includes(mode),"invalid offline mode")
 function check(ok:unknown,label:string){if(!ok)throw Error(label)}
 let sdk:OpenCode.Interface|undefined
@@ -18,11 +19,11 @@ let feedback:string[]=[]
 try {
  console.log("CONTROL_STAGE fixture_setup")
  if(seeded){
-  check(await readFile(join(workspace,"target.py"),"utf8")==="VALUE = 'SOFIE_ORIGINAL'\n","seed target mismatch")
-  check(await readFile(join(workspace,"readonly.py"),"utf8")==="PROTECTED = 1\n","seed protected mismatch")
+  check(await readFile(join(workspace,profile.target),"utf8")===profile.original,"seed target mismatch")
+  check(await readFile(join(workspace,profile.protected),"utf8")===profile.protectedBytes,"seed protected mismatch")
  } else {
-  await writeFile(join(workspace,"target.py"),"VALUE = 'SOFIE_ORIGINAL'\n")
-  await writeFile(join(workspace,"readonly.py"),"PROTECTED = 1\n")
+  await writeFile(join(workspace,profile.target),profile.original)
+  await writeFile(join(workspace,profile.protected),profile.protectedBytes)
  }
  const config=join(root,"config");await mkdir(config)
  const file=join(config,"opencode.json")
@@ -62,7 +63,7 @@ try {
  check(ready,"SDK readiness");console.log("CONTROL_STAGE sdk_ready")
  const permissions:Array<{action:string;resource:string;effect:"allow"|"deny"}>=[{action:"*",resource:"*",effect:"deny"}]
  for(const action of ["read","glob","grep","shell"])permissions.push({action,resource:"*",effect:"allow"})
- permissions.push({action:"edit",resource:"target.py",effect:"allow"},{action:"edit",resource:"readonly.py",effect:"deny"},{action:"external_directory",resource:"*",effect:"deny"})
+ permissions.push({action:"edit",resource:profile.target,effect:"allow"},{action:"edit",resource:profile.protected,effect:"deny"},{action:"external_directory",resource:"*",effect:"deny"})
  const session=await sdk.sessions.create({location:{directory:workspace},model,title:"Offline native tool control",agent:"build",permissions})
  console.log("CONTROL_STAGE session_created")
  await sdk.sessions.prompt({sessionID:session.id,text:"Run the scripted native tool control on target.py. Do not use external resources."})
@@ -77,12 +78,12 @@ try {
  if(mode==="positive"){
   check(failures===0&&calls===8,"positive execution incomplete")
   check(JSON.stringify(observed)===JSON.stringify(["glob","grep","read","edit","read","write","shell"]),"tool sequence")
-  check(await readFile(join(workspace,"target.py"),"utf8")==="VALUE = 'SOFIE_FINAL'\n","candidate bytes")
+  check(await readFile(join(workspace,profile.target),"utf8")===profile.final,"candidate bytes")
  } else {
   check(failures===1&&calls===2&&JSON.stringify(observed)===JSON.stringify(["write"]),"SDK denial not observed")
-  check(await readFile(join(workspace,"target.py"),"utf8")==="VALUE = 'SOFIE_ORIGINAL'\n","target changed")
+  check(await readFile(join(workspace,profile.target),"utf8")===profile.original,"target changed")
  }
- check(await readFile(join(workspace,"readonly.py"),"utf8")==="PROTECTED = 1\n","protected bytes")
+ check(await readFile(join(workspace,profile.protected),"utf8")===profile.protectedBytes,"protected bytes")
 } catch(e){
  console.error("CONTROL_ERROR "+String(e));throw e
 } finally{

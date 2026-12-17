@@ -111,6 +111,8 @@ def execute_workflow(root,rid,key,*,builder=None,runner=None,readiness=True):
             return current_workflow_summary(root,rid)
         view=spec.load(root,row["spec_id"])
         binding=row["binding"]
+        if "repository" in binding:
+            raise AdmissionError("Live repository execution blocked: general native shell supervision is not qualified.")
         done=set(row["checkpoint"]["evidence"]["verified_tasks"])
         task=next((t for tid in binding["order"] for t in binding["tasks"]
                    if t["id"]==tid and tid not in done and set(t["depends_on"])<=done),None)

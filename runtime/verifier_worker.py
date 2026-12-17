@@ -3,6 +3,9 @@
 Expected values, manifest, model credentials, and the host oracle never enter
 this process. This is functional isolation, not adversarial attestation.
 """
+import base64
+import hashlib
+import signal
 import json
 import os
 from pathlib import Path
@@ -10,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 
-MAX_INPUT=524288
+MAX_INPUT=96*1024**2
 MAX_RESULT=65536
 MAX_CALLS=128
 CHILD=r"""
@@ -122,12 +125,60 @@ def observe(files,call):
     return {"id":call["id"],"kind":"values","values":values}
 
 
+def repository_observe(data):
+    """Pinned operator commands; only observations leave this disposable worker."""
+    rows=[]
+    with tempfile.TemporaryDirectory(prefix="sofie-repository-",dir="/tmp") as tmp:
+        root=Path(tmp)/"project"
+        root.mkdir()
+        for entry in data["files"]:
+            path=root/entry["path"]
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes(base64.b64decode(entry["data"],validate=True))
+            path.chmod(int(entry["mode"],8)&0o777)
+        for check in data["commands"]:
+            row={"id":check["id"],"kind":"unknown"}
+            proc=None
+            try:
+                with tempfile.TemporaryFile(dir=tmp) as output:
+                    proc=subprocess.Popen(check["argv"],cwd=root,stdin=subprocess.DEVNULL,
+                        stdout=output,stderr=subprocess.DEVNULL,start_new_session=True,
+                        env={"PATH":"/usr/local/bin:/usr/bin:/bin","HOME":tmp,
+                             "PYTHONDONTWRITEBYTECODE":"1","LANG":"C.UTF-8"})
+                    code=proc.wait(timeout=check["timeout"])
+                    background=False
+                    try:
+                        os.killpg(proc.pid,0)
+                        background=True
+                    except ProcessLookupError:
+                        pass
+                    output.seek(0)
+                    raw=output.read(MAX_RESULT+1)
+                    if not background and len(raw)<=MAX_RESULT:
+                        row={"id":check["id"],"kind":"command","returncode":code,
+                             "stdout_sha256":hashlib.sha256(raw).hexdigest()}
+            except (OSError,subprocess.SubprocessError):
+                pass
+            finally:
+                if proc is not None:
+                    try: os.killpg(proc.pid,signal.SIGKILL)
+                    except ProcessLookupError: pass
+                    proc.wait(timeout=2)
+            rows.append(row)
+            if row["kind"]=="unknown": break
+    return {"kind":"sofie_repository_observations_v1","rows":rows}
+
+
 def main():
     validate_environment()
     raw=sys.stdin.buffer.read(MAX_INPUT+1)
     if len(raw)>MAX_INPUT:
         return 2
     data=strict_json(raw)
+    if set(data)=={"files","commands"}:
+        result=repository_observe(data)
+        sys.stdout.write(json.dumps(result)+"\n")
+        return 0
     if set(data)!={"files","calls"} or not 1<=len(data["calls"])<=MAX_CALLS:
         return 2
     rows=[]

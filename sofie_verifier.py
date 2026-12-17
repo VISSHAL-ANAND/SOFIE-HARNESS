@@ -192,7 +192,8 @@ def cases(manifest,view,task_ids):
 def identity():
     here=Path(__file__).resolve().parent
     paths=[Path(__file__),WORKER,Path(wf.__file__),here/"sofie_spec.py",
-           here/"sofie_engine.py",here/"sofie_repository.py",here/"sofie.py"]
+           here/"sofie_engine.py",here/"sofie_repository.py",here/"sofie.py",
+           here/"sofie_workflow.py",here/"sofie_candidate.py",here/"sofie_artifacts.py"]
     return {"adapter":ADAPTER,"image":runtime.IMAGE,"runtime":runtime.source_identity(),
             "components":{str(p.resolve().relative_to(here)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}}
 
@@ -232,12 +233,13 @@ def bounded_attach(name,payload):
             proc.stdout.close()
 
 
-def isolated(info,user):
+def isolated(info,user,*,image=None,tmp_size="32m"):
+    image=runtime.IMAGE if image is None else image
     h=info["HostConfig"]
     opts=h.get("SecurityOpt") or []
     tmp=h.get("Tmpfs") or {}
     flags=set(tmp.get("/tmp","").split(","))
-    return (info["Image"]==runtime.IMAGE and info["Config"]["User"]==user
+    return (info["Image"]==image and info["Config"]["User"]==user
             and h["NetworkMode"]=="none" and not h["Privileged"] and h["ReadonlyRootfs"]
             and "ALL" in (h.get("CapDrop") or []) and not h.get("CapAdd")
             and not h.get("Binds") and not h.get("Devices") and not h.get("DeviceRequests")
@@ -246,10 +248,35 @@ def isolated(info,user):
             and h.get("NanoCpus")==1000000000 and h.get("PidsLimit")==64
             and not h.get("OomKillDisable") and set(tmp)=={"/tmp"}
             and {"nosuid","nodev","noexec"}<=flags
-            and bool(flags & {"size=32m","size=33554432"})
+            and bool(flags & {"size="+tmp_size,"size="+str(int(tmp_size[:-1])*1024**2)})
             and all(m.get("Type")=="tmpfs" and m.get("Destination")=="/tmp" for m in info["Mounts"])
             and any(o in ("no-new-privileges","no-new-privileges:true") for o in opts)
             and not any("unconfined" in o for o in opts))
+
+
+def worker_transport(name,payload,image_id,python,tmp_size):
+    """Shared qualified constructor; callers own unconditional cleanup."""
+    phase="IMAGE_INSPECT"
+    image=json.loads(subprocess.check_output(["docker","image","inspect",image_id],timeout=30))[0]
+    require(image["Id"]==image_id,"Verifier image identity mismatch.")
+    user=str(os.getuid())+":"+str(os.getgid())
+    cmd=["docker","create","-i","--name",name,"--network","none","--cap-drop","ALL",
+         "--security-opt","no-new-privileges","--read-only",
+         "--tmpfs","/tmp:rw,nosuid,nodev,noexec,size="+tmp_size+",mode=1777",
+         "--memory","512m","--memory-swap","512m","--cpus","1","--pids-limit","64",
+         "--ipc","private","--init","--user",user,"--log-driver","local",
+         "--log-opt","max-size=1m","--log-opt","max-file=1","--log-opt","compress=false",
+         "--entrypoint","/usr/bin/env",image_id,"-i","HOME=/tmp",
+         "PATH=/opt/sofie-test-env/bin:/usr/bin:/bin","PYTHONDONTWRITEBYTECODE=1",
+         python,"-I","-B","-c",WORKER.read_text()]
+    attempted=True
+    phase="CREATE"
+    subprocess.run(cmd,check=True,timeout=30,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    phase="ISOLATION_INSPECT"
+    info=json.loads(subprocess.check_output(["docker","inspect",name],timeout=30))[0]
+    require(isolated(info,user,image=image_id,tmp_size=tmp_size),"Verifier isolation mismatch.")
+    phase="ATTACH"
+    return bounded_attach(name,payload)
 
 
 def docker_observe(files,calls):
@@ -282,27 +309,9 @@ def docker_observe(files,calls):
             bounded_value(call["kwargs"])
         payload=wf.canonical({"files":files,"calls":calls}).encode()
         require(len(payload)<=MAX_INPUT,"Verifier input bound.")
-        phase="IMAGE_INSPECT"
-        image=json.loads(subprocess.check_output(["docker","image","inspect",runtime.IMAGE],timeout=30))[0]
-        require(image["Id"]==runtime.IMAGE,"Verifier image identity mismatch.")
-        user=str(os.getuid())+":"+str(os.getgid())
-        cmd=["docker","create","-i","--name",name,"--network","none","--cap-drop","ALL",
-             "--security-opt","no-new-privileges","--read-only",
-             "--tmpfs","/tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777",
-             "--memory","512m","--memory-swap","512m","--cpus","1","--pids-limit","64",
-             "--ipc","private","--init","--user",user,"--log-driver","local",
-             "--log-opt","max-size=1m","--log-opt","max-file=1","--log-opt","compress=false",
-             "--entrypoint","/usr/bin/env",runtime.IMAGE,"-i","HOME=/tmp",
-             "PATH=/opt/sofie-test-env/bin:/usr/bin:/bin","PYTHONDONTWRITEBYTECODE=1",
-             PYTHON,"-I","-B","-c",WORKER.read_text()]
-        attempted=True
-        phase="CREATE"
-        subprocess.run(cmd,check=True,timeout=30,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        phase="ISOLATION_INSPECT"
-        info=json.loads(subprocess.check_output(["docker","inspect",name],timeout=30))[0]
-        require(isolated(info,user),"Verifier isolation mismatch.")
         phase="ATTACH"
-        raw=bounded_attach(name,payload)
+        attempted=True
+        raw=worker_transport(name,payload,runtime.IMAGE,PYTHON,"32m")
         phase="PARSE"
         data=strict_json(raw)
         fields(data,("kind","rows"))
@@ -464,3 +473,76 @@ def readiness():
     ok=(negative["status"]=="FAIL" and negative["container_removed"] is True
         and [g["id"] for g in negative["checks"] if g["status"]=="FAIL"]==["C2"])
     return {"status":"PASS" if ok else "BLOCKED","positive":positive,"negative":negative}
+
+
+PROJECT_IMAGE="sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7"
+
+
+def repository_verify(parent,base,candidate_sha256,manifest):
+    """Independent pinned-command adapter over a validated immutable candidate.
+
+    Expected observations remain on the host. Candidate bytes execute only in
+    a new clean project-image worker, never the agent worker or host.
+    """
+    import base64
+    import sofie_candidate as candidate
+    import sofie_git_snapshot as snap
+    commands=validate_repository_evaluator(manifest)
+    doc,files,_=candidate.load(parent,base,candidate_sha256)
+    payload=wf.canonical({"files":[{"path":e.path,"mode":e.mode,
+        "data":base64.b64encode(files[e.path]).decode()} for e in base.entries],
+        "commands":[{k:c[k] for k in ("id","argv","timeout")} for c in commands]}).encode()
+    require(len(payload)<=96*1024**2,"Repository verifier input bound.")
+    result={"adapter":"repository-evaluator/v1","status":"UNKNOWN","container_removed":False,
+        "candidate_sha256":candidate_sha256,"base_manifest_sha256":base.digest(),
+        "manifest_sha256":wf.digest(manifest),"image_id":PROJECT_IMAGE,
+        "evaluator_sha256":wf.digest({"host":snap.sha(Path(__file__).read_bytes()),
+                                      "worker":snap.sha(WORKER.read_bytes())}),"checks":[]}
+    name="sofie-repository-oracle-"+uuid.uuid4().hex
+    try:
+        raw=worker_transport(name,payload,PROJECT_IMAGE,"/usr/local/bin/python3","128m")
+        observed=strict_json(raw)
+        fields(observed,("kind","rows"))
+        require(observed["kind"]=="sofie_repository_observations_v1"
+                and type(observed["rows"]) is list and len(observed["rows"])==len(commands),
+                "Incomplete repository observations.")
+        for c,row in zip(commands,observed["rows"]):
+            fields(row,("id","kind","returncode","stdout_sha256"))
+            require(row["id"]==c["id"] and row["kind"]=="command", "Invalid repository observation.")
+            result["checks"].append({"id":c["id"],"status":"PASS" if
+                row["returncode"]==c["returncode"] and row["stdout_sha256"]==c["stdout_sha256"] else "FAIL",
+                "observation_sha256":wf.digest(row)})
+        result["status"]="PASS" if all(c["status"]=="PASS" for c in result["checks"]) else "FAIL"
+    except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError):
+        result.update(status="UNKNOWN",reason="ISOLATION_OR_OBSERVATION_ERROR")
+    finally:
+        try:
+            result["container_removed"]=subprocess.run(["docker","rm","-f",name],timeout=30,
+                stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0
+        except (OSError,subprocess.SubprocessError):
+            pass
+        if not result["container_removed"]: result.update(status="UNKNOWN",reason="CLEANUP_UNCONFIRMED")
+    return result
+
+
+def validate_repository_evaluator(manifest):
+    fields(manifest,("schema","image_id","commands"))
+    require(manifest["schema"]=="repository-evaluator/v1" and manifest["image_id"]==PROJECT_IMAGE,
+            "Unqualified repository evaluator environment.")
+    commands=manifest["commands"]
+    require(type(commands) is list and 1<=len(commands)<=16,"Repository command bound.")
+    ids=set()
+    for c in commands:
+        fields(c,("id","argv","timeout","returncode","stdout_sha256"))
+        require(type(c["id"]) is str and ID.fullmatch(c["id"]) and c["id"] not in ids,
+                "Invalid repository check identity.")
+        ids.add(c["id"])
+        require(type(c["argv"]) is list and 1<=len(c["argv"])<=32
+                and c["argv"][0] in ("/usr/local/bin/python3","/usr/bin/python3")
+                and all(type(a) is str and "\0" not in a and len(a.encode())<=16384 for a in c["argv"])
+                and type(c["timeout"]) is int and 1<=c["timeout"]<=10
+                and type(c["returncode"]) is int and c["returncode"]==0
+                and type(c["stdout_sha256"]) is str and re.compile(r"[a-f0-9]{64}\Z").fullmatch(c["stdout_sha256"]),
+                "Invalid pinned repository command.")
+    require(sum(c["timeout"] for c in commands)<=20,"Repository evaluator deadline bound.")
+    return commands

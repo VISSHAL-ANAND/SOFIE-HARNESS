@@ -78,12 +78,22 @@ def isolated():
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline",action="store_true",help="Run only the credential-free unit/integration suite")
+    parser.add_argument("--repository-offline",action="store_true",help="Consolidated M02 credential-free gate; requires qualified local images")
+    parser.add_argument("--evidence",type=Path)
+    parser.add_argument("--relay-receipt",type=Path)
     args=parser.parse_args(argv)
+    if args.repository_offline and (args.offline or args.evidence is None or args.relay_receipt is None):
+        parser.error("--repository-offline requires --evidence and --relay-receipt, without --offline")
     os.umask(0o077)
     report={"kind":"verified-execution-v1-acceptance","mode":"OFFLINE" if args.offline else "DETERMINISTIC",
             "model_inference":False,"offline":offline(),"status":"BLOCKED"}
     if report["offline"]["status"]=="PASS" and not report["offline"]["skipped"]:
-        if args.offline:
+        if args.repository_offline:
+            from sofie_repository_acceptance import run
+            details=run(args.evidence,args.relay_receipt)
+            report["repository"]={"status":details["status"],"receipt":str(args.evidence/"receipt.json")}
+            report["status"]="PASS" if details["status"]=="REPOSITORY_OFFLINE_ACCEPTANCE_PASS" else "BLOCKED"
+        elif args.offline:
             report["status"]="PASS"
         else:
             details=isolated()
