@@ -1042,13 +1042,19 @@
           "ci_manifest": "docs/evidence/test-runs/50091921122-ci.json",
           "report_sha256": "b5184228d8c68bccaa110018b9ab017e91f73f0bb1ecbcf03e0fde730a809956",
           "scope": "Durable SQLite resource reservation, boot-clock expiry, auxiliary verifier batch admission and offline mock supervisor poll controls. Docker supervisor execution not yet tested."
+        },
+        {
+          "kind": "native_control_runner",
+          "status": "IMPLEMENTED_NOT_RUN",
+          "path": "sofie_resource_controls.py",
+          "note": "Four credential-free retained-image controls: normal, model-step exhaustion, tool-slot exhaustion and held mock response deadline. No automatic image pull, no live profile, no model calls."
         }
       ],
       "blockers": [
-        "Actual retained-image native mock supervisor deadline and resource-stop qualification pending; CI only covers deterministic fixtures and controller polling.",
-        "Production resource profile remains offline-only. Hard provider token constraints and live child routing unqualified; no release verdict."
+        "New runner CI and actual retained native Docker controls pending. No production resource profile or live child dispatch; hard provider token budget unqualified."
       ],
-      "external_gate": null
+      "external_gate": null,
+      "next_command": "python3 sofie_resource_controls.py --evidence \"$HOME/sofie-m04-evidence/native-resources-$(date +%s)\""
     },
     {
       "id": "M04.2",
