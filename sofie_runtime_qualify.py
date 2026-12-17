@@ -78,9 +78,8 @@ def pin_image(tag):
     if not refs: raise RuntimeError("image lacks registry digest")
     return refs[0], info["Id"]
 
-def qualify(image, *, runtime):
-    name="sofie-m02-"+uuid.uuid4().hex
-    flags=["--name",name,"--network","none","--read-only","--user","10001:10001",
+def worker_flags(name):
+    return ["--name",name,"--network","none","--read-only","--user","10001:10001",
            "--cap-drop","ALL","--security-opt","no-new-privileges","--ipc","private",
            "--memory","1g","--memory-swap","1g","--cpus","1","--pids-limit","64",
            "--shm-size","16m","--log-driver","local","--log-opt","max-size=1m",
@@ -89,6 +88,10 @@ def qualify(image, *, runtime):
            "--tmpfs","/tmp:rw,nosuid,nodev,size=256m,mode=1777",
            "--tmpfs","/probe:rw,nosuid,nodev,noexec,size=1m,mode=1777",
            "--workdir","/workspace","--entrypoint","/usr/bin/env"]
+
+def qualify(image, *, runtime):
+    name="sofie-m02-"+uuid.uuid4().hex
+    flags=worker_flags(name)
     clean=["-i","PATH=/usr/local/bin:/usr/bin:/bin","HOME=/tmp/home"]
     probe=PROBE
     if runtime:
