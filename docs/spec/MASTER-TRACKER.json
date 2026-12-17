@@ -7,7 +7,7 @@
   "status_authority": "This file; update with evidence at end of every work session",
   "current_branch": "repository-engineering-v1",
   "base_code": "a46857531cb5c0b0de1d1f626afdba66a8bee204",
-  "next_ready": "M02.2",
+  "next_ready": "M02.3",
   "current_gate": "M02",
   "status_legend": {
     "READY": "eligible after plan approval",
@@ -358,7 +358,7 @@
       "depends_on": [
         "M02.1"
       ],
-      "state": "IN_PROGRESS",
+      "state": "ACCEPTED_SCOPE",
       "requirements_owned": [],
       "legacy_tasks_owned": [
         "F1.5"
@@ -411,11 +411,43 @@
           "status": "PASS",
           "url": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49983260615",
           "note": "Credential-free policy and existing regression suite passed."
+        },
+        {
+          "revision": "647cd98b08deda2eadd99316d3881535eda90c2e",
+          "kind": "operator_reported_local_relay_controls",
+          "status": "REPOSITORY_RELAY_CONTROLS_PASS",
+          "offline_tests": 154,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49984551366",
+          "image_id": "sha256:cfbf041ffb1879f4042dbfa4a5a23a6c62faeedb01bf03e8115a9c6868d1abf2",
+          "native_receipt_sha256": "1b6a462d994baa419196076646a3cc123861716a3e9ea636f30268b4c5a01211",
+          "adapter_sha256": "e86ee15da5162f5754d12fbfca2f00331b628d545ac7b087878f82dd41a23c18",
+          "positive": {
+            "requests": 8,
+            "accepted": 8,
+            "tool_failures": 0,
+            "protected_bytes_preserved": true
+          },
+          "sdk_deny": {
+            "requests": 2,
+            "expected_tool_failures": 1,
+            "protected_bytes_preserved": true
+          },
+          "timeout": {
+            "requests": 2,
+            "accepted": 1,
+            "background_observed": true,
+            "observed_stop": "POLICY_STOP",
+            "intentional_fixture_transport_error": 1
+          },
+          "all_containers_removed": true,
+          "actual_upstream_attempts": 0,
+          "limitations": "Scoped offline fixture only. Timeout signal triggered by fixture tool feedback, not a general live supervisor. Usage unknown; no live repository transport. Export change-scope verification belongs to M02.3; general execution safety must be enforced before M02.6."
         }
       ],
-      "blockers": [
-        "Combined local Docker-to-host relay, SDK denied-action and timeout-triggered worker removal controls require execution; repository live transport disabled."
-      ],
+      "blockers": [],
       "external_gate": null,
       "execution_base": "68ba3cd17bc9fd30fdbefef24ecc7a3650c6d5b0"
     },
@@ -425,12 +457,13 @@
       "depends_on": [
         "M02.2"
       ],
-      "state": "PENDING",
+      "state": "IN_PROGRESS",
       "requirements_owned": [],
       "legacy_tasks_owned": [],
       "evidence": [],
       "blockers": [],
-      "external_gate": null
+      "external_gate": null,
+      "execution_base": "647cd98b08deda2eadd99316d3881535eda90c2e"
     },
     {
       "id": "M02.4",
