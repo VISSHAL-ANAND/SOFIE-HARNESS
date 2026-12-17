@@ -867,14 +867,24 @@
           "status": "IMPLEMENTED_NOT_RUN",
           "note": "Operator approved a maximum two-request diagnostic only. Exact existing CLI/policy reused; isolated observer collects request structure, fixed error classifications and allowlisted correlation IDs; no raw error payload, no candidate acceptance, no benchmark rerun. Preserve actual usage separately.",
           "path": "sofie_benchmark_diagnostic.py"
+        },
+        {
+          "kind": "operator_reported_auxiliary_diagnostic",
+          "revision": "42a7ca581a981f363f7b909be7691c6347bb65ce",
+          "status": "DIAGNOSTIC_SECOND_RESPONSE_ACCEPTED",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50015470331",
+          "github_evidence": "docs/evidence/m03-gateway-diagnostic.json",
+          "actual_upstream_attempts": 2,
+          "total_tokens": 5741,
+          "cleanup": "PASS",
+          "note": "Second tool-history request accepted; original HTTP 500 not reproduced. Root cause unknown. No runtime changes or benchmark rerun authorized."
         }
       ],
       "blockers": [
-        "Auxiliary diagnostic CI and local run pending; gateway server logs unavailable to operator.",
-        "New full benchmark pair requires fresh authorization and diagnosis review; M03.3 pending."
+        "Diagnostic passed; original gateway error not reproduced, cause unknown. No runtime change justified.",
+        "One fresh complete matched pair requires explicit operator quota/disclosure approval; preserve both earlier attempts and diagnostic usage; stop if failure recurs."
       ],
-      "external_gate": "Separate benchmark quota approval; record deployment uncertainty",
-      "next_command": "python3 sofie_benchmark_diagnostic.py --readiness-receipt \"$HOME/sofie-m03-evidence/cli-1797491449/receipt.json\" --guarded-receipt \"$HOME/sofie-m03-evidence/guarded-1797492141/receipt.json\" --evidence \"$HOME/sofie-m03-evidence/diagnostic-$(date +%s)\" --live"
+      "external_gate": "Separate benchmark quota approval; record deployment uncertainty"
     },
     {
       "id": "M03.3",
@@ -2697,6 +2707,10 @@
     {
       "date": "2026-12-17",
       "reason": "Record incomplete M03.2 pair, successful cleanup and unknown usage. No comparative claim, no rerun authorization."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "Record successful two-request diagnostic separately from incomplete pair; retain unresolved provider failure and require new authorization for full pair."
     }
   ]
 }

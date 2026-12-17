@@ -1,0 +1,79 @@
+{
+  "schema": "m03-auxiliary-gateway-diagnostic/v1",
+  "provenance": "Operator-provided terminal receipt; original private file not independently read; CI independently confirmed.",
+  "revision": "42a7ca581a981f363f7b909be7691c6347bb65ce",
+  "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50015470331",
+  "status": "DIAGNOSTIC_SECOND_RESPONSE_ACCEPTED",
+  "operation": "2a3a98f0d07f4526a0df0ed78a797f49",
+  "model": "sofie-code-0",
+  "observed_local_window": "2026-12-17 14:30:02–14:30:46 Asia/Kolkata",
+  "guarded_receipt_sha256": "215dcb549a9e3832845fa8be9b8a83110940a0897ad387964698ceb3619f67cd",
+  "runner_sha256": "0435182da514f662838b78764fcddd8c558285e297acb865b6d76c5d80ce8d4f",
+  "diagnostics_sha256": "063b91cd4705634d4f9cb49df6334732a438558de937588fe16c66a89a4e21ee",
+  "benchmark": false,
+  "host_apply": false,
+  "cap": 2,
+  "actual_upstream_attempts": 2,
+  "accepted": 2,
+  "settled": 2,
+  "in_flight": 0,
+  "denied": 1,
+  "transport_errors": 0,
+  "response_rejected": 0,
+  "invalid_requests": 0,
+  "stop_reason": "REQUEST_BUDGET_EXHAUSTED",
+  "execution": "POLICY_STOP",
+  "worker_removed": true,
+  "workspace_removed": true,
+  "usage": {
+    "prompt_tokens": 5554,
+    "completion_tokens": 187,
+    "total_tokens": 5741
+  },
+  "missing_usage": 0,
+  "request_elapsed_sum_ms": 3711.87,
+  "relay_elapsed_ms": 18225.23,
+  "requests": [
+    {
+      "request": 1,
+      "http_status": 200,
+      "tool": "read",
+      "request_bytes": 11878,
+      "roles": [
+        "system",
+        "user"
+      ],
+      "elapsed_ms": 991.45,
+      "usage": {
+        "prompt_tokens": 2737,
+        "completion_tokens": 38,
+        "total_tokens": 2775
+      },
+      "correlation": {}
+    },
+    {
+      "request": 2,
+      "http_status": 200,
+      "tool": "edit",
+      "request_bytes": 12338,
+      "roles": [
+        "system",
+        "user",
+        "assistant",
+        "tool"
+      ],
+      "assistant_calls": 1,
+      "tool_results": 1,
+      "matched_tool_results": 1,
+      "unresolved_call_ids": 0,
+      "elapsed_ms": 2720.42,
+      "usage": {
+        "prompt_tokens": 2817,
+        "completion_tokens": 149,
+        "total_tokens": 2966
+      },
+      "correlation": {}
+    }
+  ],
+  "interpretation": "Original HTTP 500 not reproduced under same qualified CLI and policy. Valid read/edit sequence demonstrates compatibility for this observed request history; exact earlier failing payload and root cause remain unknown. No comparative outcome or candidate verification. No policy change justified. Recommend at most one newly authorized full pair, preserving original failed trial and auxiliary usage; stop if failure recurs."
+}
