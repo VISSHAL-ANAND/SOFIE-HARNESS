@@ -113,6 +113,21 @@ class ProductController(ec.Controller):
 
 
 class Handler(baseline.Handler):
+    def answer(self,status,payload,content_type="application/json"):
+        token=getattr(self,"shell_token",None)
+        if not token:
+            return super().answer(status,payload,content_type)
+        self.send_response(status)
+        self.send_header("Content-Type",content_type)
+        self.send_header("Content-Length",str(len(payload)))
+        self.send_header("Connection","close")
+        self.send_header("X-Sofie-Shell-Token",token)
+        self.end_headers()
+        try:
+            self.wfile.write(payload)
+        except OSError:
+            pass
+
     def local_reject(self, status, label):
         self.answer(status, json.dumps({"error":{"message":label}}).encode())
 
@@ -120,6 +135,24 @@ class Handler(baseline.Handler):
         self.local_reject(403, "ROUTE_BLOCKED")
 
     def do_POST(self):
+        guard=self.server.shell_guard
+        if self.path=="/sofie/shell-completion" and guard is not None:
+            try:
+                size=int(self.headers.get("Content-Length","0"))
+                if not 0<size<=1024 or self.headers.get("Transfer-Encoding"):
+                    raise ValueError("completion size")
+                raw=self.rfile.read(size)
+                if len(raw)!=size:
+                    raise ValueError("completion size")
+                from runtime.repository_policy import strict_json
+                guard.complete(strict_json(raw))
+                return self.answer(200,b'{"status":"accepted"}')
+            except (ValueError,TypeError,OSError,KeyError):
+                guard.stop("SHELL_INVALID_COMPLETION")
+                return self.local_reject(403,"SHELL_COMPLETION_REJECTED")
+        if guard is not None and not guard.ready():
+            guard.stop("SHELL_UNRESOLVED")
+            return self.local_reject(403,"SHELL_UNRESOLVED")
         if self.path != baseline.PATH or self.headers.get("Transfer-Encoding"):
             return self.local_reject(403, "ROUTE_BLOCKED")
         try:
@@ -158,6 +191,8 @@ class Handler(baseline.Handler):
             elif mime != ("text/event-stream" if body["stream"] else "application/json"):
                 reason = "CONTENT_TYPE"
             if reason is None:
+                if guard is not None:
+                    self.shell_token=guard.arm(self.server.repository_policy.calls(payload,body["stream"]))
                 outcome = "accepted"
         except HTTPError as exc:
             status = exc.code
@@ -183,12 +218,16 @@ class Relay(socketserver.ThreadingUnixStreamServer):
     daemon_threads = True
     block_on_close = False
 
-    def __init__(self,path,model,key,controller,validator,mock_opener=None,context_mode="verbatim",repository_policy=None):
+    def __init__(self,path,model,key,controller,validator,mock_opener=None,context_mode="verbatim",repository_policy=None,shell_guard=None):
         if model not in protocol.MODELS:
             raise ValueError("unapproved model")
         self.model,self.key = model,key
         self.controller,self.validator = controller,validator
         self.prepare_request = prepare
+        self.repository_policy=repository_policy
+        self.shell_guard=shell_guard
+        if shell_guard is not None and (repository_policy is None or shell_guard.controller is not controller):
+            raise ValueError("shell guard must bind repository controller")
         if repository_policy is not None:
             if mock_opener is None or context_mode != "verbatim":
                 raise ValueError("repository relay profile is offline-only")

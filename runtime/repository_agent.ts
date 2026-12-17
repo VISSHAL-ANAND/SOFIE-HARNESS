@@ -9,6 +9,11 @@ const workspace="/workspace"
 const allowed=new Set(["read","glob","grep","edit","write","shell"])
 const mode=process.argv[2]
 const seeded=false
+const guarded=false
+let shellToken:string|undefined
+let shellId:string|undefined
+let shellAck:Promise<void>|undefined
+let resolveShell:(()=>void)|undefined
 const profile={target:"target.py",protected:"readonly.py",original:"VALUE = 'SOFIE_ORIGINAL'\n",final:"VALUE = 'SOFIE_FINAL'\n",protectedBytes:"PROTECTED = 1\n"}
 check(["positive","sdk_deny","timeout"].includes(mode),"invalid offline mode")
 function check(ok:unknown,label:string){if(!ok)throw Error(label)}
@@ -50,8 +55,18 @@ try {
    const req=new Request(input,init)
    if(req.url!==url||req.method!=="POST"){blocked++;return new Response("offline",{status:403})}
    const raw=await req.text();check(raw.length<=131072,"request size")
+   if(guarded && shellAck) await shellAck
    calls++
-   return fetch(url,{unix:"/relay/api.sock",method:"POST",body:raw,redirect:"error",headers:{"Content-Type":"application/json"},signal:req.signal})
+   const response=await fetch(url,{unix:"/relay/api.sock",method:"POST",body:raw,redirect:"error",headers:{"Content-Type":"application/json"},signal:req.signal})
+   if(guarded){
+    const token=response.headers.get("X-Sofie-Shell-Token")
+    if(token){
+     check(!shellToken&&!shellAck,"overlapping shell")
+     shellToken=token
+     shellAck=new Promise<void>(resolve=>{resolveShell=resolve})
+    }
+   }
+   return response
   }
  })
  let ready=false;const end=Date.now()+30000
@@ -68,12 +83,23 @@ try {
  console.log("CONTROL_STAGE session_created")
  await sdk.sessions.prompt({sessionID:session.id,text:"Run the scripted native tool control on target.py. Do not use external resources."})
  for await(const event of sdk.experimental.session.log({sessionID:session.id,follow:true})){
-  if(event.type==="session.tool.input.started"){check(allowed.has(event.data.name),"unexpected native tool");observed.push(event.data.name);console.log("CONTROL_TOOL "+event.data.name)}
+  if(event.type==="session.tool.input.started"){
+   check(allowed.has(event.data.name),"unexpected native tool");observed.push(event.data.name);console.log("CONTROL_TOOL "+event.data.name)
+   if(guarded&&event.data.name==="shell"){check(shellToken&&!shellId,"unadmitted shell");shellId=event.data.id}
+  }
+  if(guarded && shellId && (event.type==="session.tool.success"||event.type==="session.tool.failed") && event.data.id===shellId){
+   const metadata=event.type==="session.tool.success"?event.data.metadata:undefined
+   const status=metadata?.status==="completed"&&!metadata?.shellID?"completed":"not_completed"
+   const response=await fetch("http://127.0.0.1:8765/sofie/shell-completion",{unix:"/relay/api.sock",method:"POST",redirect:"error",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:shellToken,id:shellId,status})})
+   check(status==="completed"&&response.ok,"shell not completed")
+   shellToken=undefined;shellId=undefined;shellAck=undefined;resolveShell?.();resolveShell=undefined
+  }
   if(event.type==="session.tool.failed"){failures++;console.error("native failure "+JSON.stringify(event.data.error).slice(0,1000))}
   if(event.type==="session.execution.failed"||event.type==="session.execution.interrupted")throw Error("execution failed")
   if(event.type==="session.execution.succeeded"){finished=true;break}
  }
  check(finished,"execution incomplete")
+ if(guarded)check(!shellToken&&!shellId&&!shellAck,"shell completion missing")
  check(mode!=="timeout","timeout must never complete")
  if(mode==="positive"){
   check(failures===0&&calls===8,"positive execution incomplete")

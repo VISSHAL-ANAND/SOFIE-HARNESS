@@ -15,6 +15,7 @@ import threading
 import sofie_runtime # frozen protocol imports
 from runtime import product_relay as relay
 from runtime.repository_policy import RepositoryPolicy
+from runtime.shell_guard import ShellGuard
 from sofie_runtime_qualify import ROOT, inspect
 from sofie_runtime_stress import worker, ControlStop
 
@@ -94,7 +95,7 @@ class Fixture:
         out.headers["Content-Type"]=mime
         return out
 
-def control(image,mode,adapter, *, workspace_volume=None, stopped_collector=None, profile=None):
+def control(image,mode,adapter, *, workspace_volume=None, stopped_collector=None, profile=None, guarded=False):
     stop=threading.Event()
     fixture=Fixture(mode,stop)
     if profile is not None:
@@ -111,11 +112,15 @@ def control(image,mode,adapter, *, workspace_volume=None, stopped_collector=None
     policy=RepositoryPolicy(["target.py","readonly.py"] if profile is None else
                             [profile["target"],profile["protected"]],writable,commands)
     controller=relay.ProductController(len(fixture.steps)+1)
+    guard=ShellGuard(controller) if guarded else None
+    if guard is not None:
+        stop=controller.stop_requested
+        fixture.stop=stop
     with tempfile.TemporaryDirectory(prefix="sofie-native-relay-") as tmp:
         os.chmod(tmp,0o711)
         path=Path(tmp)/"api.sock"
         with relay.Relay(str(path),MODEL,"offline-fixture",controller,None,
-                         mock_opener=fixture,repository_policy=policy) as server:
+                         mock_opener=fixture,repository_policy=policy,shell_guard=guard) as server:
             os.chmod(path,0o666)
             thread=threading.Thread(target=server.serve_forever,daemon=True)
             thread.start()
@@ -124,6 +129,10 @@ def control(image,mode,adapter, *, workspace_volume=None, stopped_collector=None
                 source=adapter.replace("const mode=process.argv[2]", "const mode="+json.dumps(mode), 1)
                 if source==adapter:
                     raise RuntimeError("adapter mode binding failed")
+                if guarded:
+                    if "const guarded=false" not in source:
+                        raise RuntimeError("guarded adapter binding failed")
+                    source=source.replace("const guarded=false","const guarded=true",1)
                 if workspace_volume is not None:
                     if "const seeded=false" not in source:
                         raise RuntimeError("adapter seed binding failed")
@@ -133,29 +142,44 @@ def control(image,mode,adapter, *, workspace_volume=None, stopped_collector=None
                     end=source.index("\n",start)
                     source=source[:start]+"const profile="+json.dumps({k:profile[k] for k in
                         ("target","protected","original","final","protectedBytes")})+source[end:]
+                def collect(info):
+                    if guard is not None:
+                        guard.assert_clear()
+                    if stopped_collector is not None:
+                        stopped_collector(info)
                 result=worker(image,["bun","-e",source],seconds=90,
                               relay_dir=tmp,stop_event=stop,workspace_volume=workspace_volume,
-                              stopped_collector=stopped_collector,
+                              stopped_collector=collect if guarded or stopped_collector is not None else None,
                               expected_stop="POLICY_STOP" if mode=="timeout" else None)
             finally:
                 controller.seal()
+                if guard is not None:
+                    guard.close()
                 server.shutdown()
                 thread.join(timeout=5)
             # The socket handler may still be finishing a rejected response.
             # No new requests are allowed after sealing.
             state=controller.snapshot()
-            if mode=="timeout":
+            if guarded and mode=="timeout":
+                if guard.snapshot()["stop_reason"]!="SHELL_DEADLINE" or state["accepted"]!=1 or fixture.calls!=1:
+                    raise RuntimeError("independent shell deadline not proven")
+            elif mode=="timeout":
                 if not fixture.background_observed or fixture.calls!=2 or state["accepted"]!=1:
                     raise RuntimeError("background stop not proven")
             elif (state["attempts"]!=len(fixture.steps)+1 or state["accepted"]!=state["attempts"]
                     or fixture.calls!=state["attempts"] or state["in_flight"]):
                 raise RuntimeError("relay accounting mismatch")
+            if guarded and mode!="timeout":
+                guard.assert_clear()
+                if guard.snapshot()["completed"]!=1:
+                    raise RuntimeError("structured shell completion missing")
             if mode=="sdk_deny" and not fixture.denial_feedback:
                 raise RuntimeError("SDK denial missing")
             return {"status":"PASS","worker":result,"relay":state,
                     "background_observed":fixture.background_observed,
                     "sdk_denial_observed":fixture.denial_feedback,
-                    "container_removed":True,"actual_upstream_attempts":0}
+                    "container_removed":True,"actual_upstream_attempts":0,
+                    **({"shell_guard":guard.snapshot()} if guarded else {})}
 
 RG_CHECK=r"""
 import hashlib,json,pathlib

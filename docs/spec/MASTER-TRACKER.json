@@ -542,7 +542,7 @@
     },
     {
       "id": "M02.5",
-      "deliverable": "Integrate repository artifact pointers and evaluator with existing scheduler and SQLite migration; dependency order, scoped changes, durable reservations, bounded repair, atomic promotion, stale checks, private rewind and review. Fault injection: kill, failed cleanup, corrupted artifact, budget exhaustion, competing admission, regression, migration/rollback. Retain bounded W1\u2013W6 adapter tests.",
+      "deliverable": "Integrate repository artifact pointers and evaluator with existing scheduler and SQLite migration; dependency order, scoped changes, durable reservations, bounded repair, atomic promotion, stale checks, private rewind and review. Fault injection: kill, failed cleanup, corrupted artifact, budget exhaustion, competing admission, regression, migration/rollback. Retain bounded W1–W6 adapter tests.",
       "depends_on": [
         "M02.4"
       ],
@@ -639,13 +639,13 @@
         }
       ],
       "blockers": [
-        "Live SOFIE inference is not authorized.",
-        "General native shell timeout/background supervisor is not qualified; execute_workflow explicitly rejects repository live execution. Offline pinned-command controls do not establish live safety."
+        "Host deadline and structured SDK shell completion controls implemented; actual Docker qualification pending. General arbitrary shell execution remains disabled.",
+        "Live SOFIE inference is not authorized; repository live transport remains disabled."
       ],
       "external_gate": "Actual native environment and separately authorized live request budget; approved existing alias or M00.2 qualification",
       "offline_state": "ACCEPTED_SCOPE",
       "accepted_scope": "Consolidated deterministic offline gate only; live portion remains unaccepted.",
-      "next_command": "python3 sofie_acceptance.py --repository-offline --relay-receipt \"$HOME/sofie-m02-evidence/relay-1797485625/receipt.json\" --evidence \"$HOME/sofie-m02-evidence/consolidated-$(date +%s)\""
+      "next_command": "python3 sofie_shell_controls.py --evidence \"$HOME/sofie-m02-evidence/shell-$(date +%s)\""
     },
     {
       "id": "M03.1",
@@ -2012,7 +2012,7 @@
     {
       "id": "P0.1",
       "deliverable": "Pinned OpenCode source audit: lifecycle, providers, context, tools, SDK/plugin contracts, policy, persistence, license; execute SDK/HTTP mock probes and upstream smoke tests",
-      "original_dependencies": "\u2014",
+      "original_dependencies": "—",
       "original_acceptance": "Source-linked audit and actual runtime receipts; distinguish fixture tests from full integration",
       "owner": "M00.1",
       "formal_verdict": "UNKNOWN"
@@ -2020,7 +2020,7 @@
     {
       "id": "P0.2",
       "deliverable": "Detailed Kiro capability gap matrix for all seven groups, publicly documented behavior and acceptance scenarios",
-      "original_dependencies": "\u2014",
+      "original_dependencies": "—",
       "original_acceptance": "Reviewed reuse/extend/build mapping; no unsupported parity claim",
       "owner": "M00.1",
       "formal_verdict": "UNKNOWN"
@@ -2028,14 +2028,14 @@
     {
       "id": "P0.3",
       "deliverable": "Literature and related-harness review: Kiro, OpenCode, Freehand, Gas Town/Gas City, SWE-agent, OpenHands, Aider, Spec Kit and relevant papers",
-      "original_dependencies": "\u2014",
+      "original_dependencies": "—",
       "original_acceptance": "Primary-source references, comparable methods, research hypotheses, limitations; no novelty assertion without review",
       "owner": "M00.1",
       "formal_verdict": "UNKNOWN"
     },
     {
       "id": "P0.4",
-      "deliverable": "SOFIE deployment qualification per model/quantization (Q01\u2013Q09)",
+      "deliverable": "SOFIE deployment qualification per model/quantization (Q01–Q09)",
       "original_dependencies": "Approved institutional details and access; P0.1 mock readiness",
       "original_acceptance": "Actual protocol, token/context/tool/error measurements, authorized catalog",
       "owner": "M00.2",
@@ -2052,7 +2052,7 @@
     {
       "id": "P0.6",
       "deliverable": "Compare plugin-only, embedded SDK and minimal patch/fork; prototype enforcement, state and restart",
-      "original_dependencies": "P0.1\u2013P0.5",
+      "original_dependencies": "P0.1–P0.5",
       "original_acceptance": "ADR supported by executable tests and maintenance assessment",
       "owner": "M00.1",
       "formal_verdict": "UNKNOWN"
@@ -2060,7 +2060,7 @@
     {
       "id": "P0.7",
       "deliverable": "Review this master spec, resolve open questions, approve targets and implementation contracts",
-      "original_dependencies": "P0.1\u2013P0.6",
+      "original_dependencies": "P0.1–P0.6",
       "original_acceptance": "Versioned approved spec/design/tasks/verification, reviewed threat model and traceability",
       "owner": "M00.3",
       "formal_verdict": "UNKNOWN"
@@ -2108,7 +2108,7 @@
     {
       "id": "F1.6",
       "deliverable": "Local end-to-end CLI agent smoke test with approved SOFIE deployment and independent evaluator",
-      "original_dependencies": "F1.2\u2013F1.5",
+      "original_dependencies": "F1.2–F1.5",
       "original_acceptance": "CORE-01/03/10/11, NFR-01",
       "owner": "M02.6",
       "formal_verdict": "UNKNOWN"
@@ -2156,7 +2156,7 @@
     {
       "id": "F2.6",
       "deliverable": "Paired pilot ablations and regression checks; retain only evidence-supported optimizations",
-      "original_dependencies": "F2.2\u2013F2.5",
+      "original_dependencies": "F2.2–F2.5",
       "original_acceptance": "RES-02/03/04/05",
       "owner": "M04.5",
       "formal_verdict": "UNKNOWN"
@@ -2211,9 +2211,9 @@
     },
     {
       "id": "F3.7",
-      "deliverable": "End-to-end intent \u2192 requirements \u2192 analysis \u2192 design \u2192 plan \u2192 implementation \u2192 independent verification; review/export",
-      "original_dependencies": "F3.2\u2013F3.6",
-      "original_acceptance": "SPEC-01\u201308, COR-01\u201307",
+      "deliverable": "End-to-end intent → requirements → analysis → design → plan → implementation → independent verification; review/export",
+      "original_dependencies": "F3.2–F3.6",
+      "original_acceptance": "SPEC-01–08, COR-01–07",
       "owner": "M05.5",
       "formal_verdict": "UNKNOWN"
     },
@@ -2268,8 +2268,8 @@
     {
       "id": "F4.7",
       "deliverable": "Combined extension, permission and multi-agent regression suite",
-      "original_dependencies": "F4.2\u2013F4.6",
-      "original_acceptance": "AGT-01\u201306, EXT-01\u201306, SEC-01\u201308",
+      "original_dependencies": "F4.2–F4.6",
+      "original_acceptance": "AGT-01–06, EXT-01–06, SEC-01–08",
       "owner": "M07.5",
       "formal_verdict": "UNKNOWN"
     },
@@ -2308,7 +2308,7 @@
     {
       "id": "F5.5",
       "deliverable": "Quota reservation, usage reporting, authorized audit/retention/export",
-      "original_dependencies": "F5.1\u2013F5.4",
+      "original_dependencies": "F5.1–F5.4",
       "original_acceptance": "GOV-03/04/05, SEC-07, NFR-04",
       "owner": "M09.2",
       "formal_verdict": "UNKNOWN"
@@ -2324,8 +2324,8 @@
     {
       "id": "F5.7",
       "deliverable": "Tenant isolation, incident/backup/restore rehearsal and operator review",
-      "original_dependencies": "F5.2\u2013F5.6",
-      "original_acceptance": "CLD-01\u201306, SEC-01\u201308, GOV-01\u201305",
+      "original_dependencies": "F5.2–F5.6",
+      "original_acceptance": "CLD-01–06, SEC-01–08, GOV-01–05",
       "owner": "M09.3",
       "formal_verdict": "UNKNOWN"
     },
@@ -2357,7 +2357,7 @@
       "id": "F6.4",
       "deliverable": "Complete all 70 requirement acceptance records, CI, upgrade/rollback, dependency/quality review",
       "original_dependencies": "G5, F6.3",
-      "original_acceptance": "All mandatory IDs; NFR-01\u201305",
+      "original_acceptance": "All mandatory IDs; NFR-01–05",
       "owner": "M10.4",
       "formal_verdict": "UNKNOWN"
     },

@@ -133,7 +133,7 @@ class RepositoryPolicy:
             integer(args["timeout"],1,MAX_SHELL_MS)
             require(args["background"] is False,"background shell denied")
 
-    def validate(self,raw,stream):
+    def calls(self,raw,stream):
         """One complete native call per response; strict fragments and arguments."""
         calls={}
         done=False
@@ -176,4 +176,7 @@ class RepositoryPolicy:
         for call in calls.values():
             require(bool(call["id"]) and call["name"] in TOOLS,"call identity")
             self.arguments(call["name"],strict_json(call["arguments"]))
-        return len(calls)
+        return list(calls.values())
+
+    def validate(self,raw,stream):
+        return len(self.calls(raw,stream))
