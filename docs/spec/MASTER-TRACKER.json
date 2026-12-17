@@ -941,7 +941,7 @@
       "depends_on": [
         "M03.3"
       ],
-      "state": "READY",
+      "state": "IN_PROGRESS",
       "requirements_owned": [
         "CORE-08",
         "CORE-10",
@@ -950,8 +950,18 @@
       "legacy_tasks_owned": [
         "F2.1"
       ],
-      "evidence": [],
-      "blockers": [],
+      "evidence": [
+        {
+          "kind": "implementation_plan",
+          "status": "APPROVED_LOCAL_SCOPE",
+          "revision": "679978f3cee27c68dac355491031d3b8f25a4e3e",
+          "path": "docs/spec/M04-TELEMETRY-BUDGETS.md",
+          "note": "Sequential local M04.1; reuse existing ledger and gateway, no live inference. CORE-08/10, NFR-04."
+        }
+      ],
+      "blockers": [
+        "Implement and qualify unified operation telemetry and resource admission; do not enable new live budgets or model routing without qualification."
+      ],
       "external_gate": null
     },
     {
