@@ -7,7 +7,7 @@
   "status_authority": "This file; update with evidence at end of every work session",
   "current_branch": "repository-engineering-v1",
   "base_code": "a46857531cb5c0b0de1d1f626afdba66a8bee204",
-  "next_ready": "M04.1",
+  "next_ready": "M04.2",
   "current_gate": "M04",
   "status_legend": {
     "READY": "eligible after plan approval",
@@ -941,7 +941,7 @@
       "depends_on": [
         "M03.3"
       ],
-      "state": "IN_PROGRESS",
+      "state": "ACCEPTED_SCOPE",
       "requirements_owned": [
         "CORE-08",
         "CORE-10",
@@ -1090,13 +1090,41 @@
           "actual_upstream_attempts": 0,
           "cleanup": "PASS",
           "note": "Deadline late settlement observed; BrokenPipeError after closed worker socket. Narrow disconnect handling patch CI pending."
+        },
+        {
+          "kind": "offline_ci_per_case",
+          "revision": "c3eae8eca0e9a501f340029a3c813a22c41bd8d1",
+          "status": "PASS",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50093079822",
+          "tests": 221,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "actual_upstream_attempts": 0,
+          "report": "docs/evidence/test-runs/50093079822.json",
+          "ci_manifest": "docs/evidence/test-runs/50093079822-ci.json",
+          "report_sha256": "63236205e7f506df80b9f7dd2e6db6c02af51eacda06468232123453d7593180",
+          "scope": "Bookkeeping regression."
+        },
+        {
+          "kind": "offline_ci_per_case",
+          "revision": "ccc6d3ee4cffd82ff69327cc86616d013791f0de",
+          "status": "PASS",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50097148149",
+          "tests": 223,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "actual_upstream_attempts": 0,
+          "report": "docs/evidence/test-runs/50097148149.json",
+          "ci_manifest": "docs/evidence/test-runs/50097148149-ci.json",
+          "report_sha256": "ebc2247143376e33a65f7416660f6dc099ee45ca98ff7d9ab8735909429747e5",
+          "scope": "Late disconnect regression; original Docker evidence at c1cd2a1, not rerun."
         }
       ],
-      "blockers": [
-        "Late disconnect handling regression CI pending; four actual native mock controls passed.",
-        "Live profile disabled; provider hard token constraint unqualified; child dispatch deferred."
-      ],
-      "external_gate": null
+      "blockers": [],
+      "external_gate": null,
+      "accepted_scope": "Offline telemetry, durable workflow reservation and auxiliary batch accounting, actual retained-image native model-step/tool-slot/deadline supervisor controls, and narrow late disconnect regression. Native evidence is operator-reported at c1cd2a1; corrected header handling verified in CI only. Production resource profile remains disabled, provider hard token ceilings unqualified and child dispatch deferred; formal release verdicts unchanged."
     },
     {
       "id": "M04.2",
@@ -1104,7 +1132,7 @@
       "depends_on": [
         "M04.1"
       ],
-      "state": "PENDING",
+      "state": "READY",
       "requirements_owned": [
         "CORE-06"
       ],
@@ -2919,6 +2947,10 @@
     {
       "date": "2026-12-17",
       "reason": "Native resource control runner CI PASS 221/221; full per-case archives and hashes retained. Operator local Docker qualification pending; no further model requests."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "M04.1 local offline gate accepted: four native controls and 223/223 regression, late disconnect fix. M04.2 ready; no production resource enablement or formal requirement waiver."
     }
   ]
 }
