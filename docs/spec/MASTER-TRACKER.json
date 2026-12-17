@@ -841,11 +841,20 @@
       "legacy_tasks_owned": [
         "P0.5"
       ],
-      "evidence": [],
-      "blockers": [
-        "New benchmark-specific quota and source disclosure approval required before any live call; matched live entry point and CI pending."
+      "evidence": [
+        {
+          "kind": "paired_runner_implementation",
+          "status": "IMPLEMENTED_NOT_RUN",
+          "path": "sofie_benchmark_live.py",
+          "note": "One explicitly approved pair, exact accepted worker/policy bytes, same live HTTPS transport, no retries outside counted requests; actual live evidence pending."
+        }
       ],
-      "external_gate": "Separate benchmark quota approval; record deployment uncertainty"
+      "blockers": [
+        "New runner CI must pass before use.",
+        "Separate operator source disclosure and quota approval for at most 12 SOFIE Code requests; deployment revision/quantization unknown."
+      ],
+      "external_gate": "Separate benchmark quota approval; record deployment uncertainty",
+      "next_command": "python3 sofie_benchmark_live.py --readiness-receipt \"$HOME/sofie-m03-evidence/cli-1797491449/receipt.json\" --guarded-receipt \"$HOME/sofie-m03-evidence/guarded-1797492141/receipt.json\" --evidence \"$HOME/sofie-m03-evidence/live-pair-$(date +%s)\" --live"
     },
     {
       "id": "M03.3",
