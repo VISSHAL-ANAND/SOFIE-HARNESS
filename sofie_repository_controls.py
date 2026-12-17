@@ -94,7 +94,7 @@ class Fixture:
         out.headers["Content-Type"]=mime
         return out
 
-def control(image,mode,adapter):
+def control(image,mode,adapter, *, workspace_volume=None, stopped_collector=None):
     stop=threading.Event()
     fixture=Fixture(mode,stop)
     # In the SDK denial control only, permit the response through the host
@@ -117,7 +117,8 @@ def control(image,mode,adapter):
                 if source==adapter:
                     raise RuntimeError("adapter mode binding failed")
                 result=worker(image,["bun","-e",source],seconds=90,
-                              relay_dir=tmp,stop_event=stop,
+                              relay_dir=tmp,stop_event=stop,workspace_volume=workspace_volume,
+                              stopped_collector=stopped_collector,
                               expected_stop="POLICY_STOP" if mode=="timeout" else None)
             finally:
                 controller.seal()

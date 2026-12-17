@@ -20,7 +20,7 @@ class ControlStop(RuntimeError):
         super().__init__(reason)
         self.output = output
 
-def bounded(argv, *, seconds, limit=65536, stop_event=None):
+def bounded(argv, *, seconds, limit=65536, stop_event=None, binary=False):
     """Bound actual attach output and elapsed time, not only saved log size."""
     deadline = time.monotonic() + seconds
     data = bytearray()
@@ -31,9 +31,9 @@ def bounded(argv, *, seconds, limit=65536, stop_event=None):
                 while True:
                     remaining = deadline - time.monotonic()
                     if stop_event is not None and stop_event.is_set():
-                        raise ControlStop("POLICY_STOP", data.decode("utf-8", errors="replace")[-4000:])
+                        raise ControlStop("POLICY_STOP", "" if binary else data.decode("utf-8", errors="replace")[-4000:])
                     if remaining <= 0:
-                        raise ControlStop("DEADLINE", data.decode("utf-8", errors="replace")[-4000:])
+                        raise ControlStop("DEADLINE", "" if binary else data.decode("utf-8", errors="replace")[-4000:])
                     if not sel.select(min(remaining, 0.2) if stop_event is not None else remaining):
                         continue
                     chunk = os.read(proc.stdout.fileno(), min(8192, limit + 1 - len(data)))
@@ -41,28 +41,39 @@ def bounded(argv, *, seconds, limit=65536, stop_event=None):
                         break
                     data.extend(chunk)
                     if len(data) > limit:
-                        raise ControlStop("OUTPUT_LIMIT", data.decode("utf-8", errors="replace")[-4000:])
+                        raise ControlStop("OUTPUT_LIMIT", "" if binary else data.decode("utf-8", errors="replace")[-4000:])
                 if stop_event is not None and stop_event.is_set():
-                    raise ControlStop("POLICY_STOP", data.decode("utf-8", errors="replace")[-4000:])
+                    raise ControlStop("POLICY_STOP", "" if binary else data.decode("utf-8", errors="replace")[-4000:])
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    raise ControlStop("DEADLINE", data.decode("utf-8", errors="replace")[-4000:])
+                    raise ControlStop("DEADLINE", "" if binary else data.decode("utf-8", errors="replace")[-4000:])
                 try:
                     rc = proc.wait(timeout=remaining)
                 except subprocess.TimeoutExpired as exc:
-                    raise ControlStop("DEADLINE", data.decode("utf-8", errors="replace")[-4000:]) from exc
+                    raise ControlStop("DEADLINE", "" if binary else data.decode("utf-8", errors="replace")[-4000:]) from exc
                 if stop_event is not None and stop_event.is_set():
-                    raise ControlStop("POLICY_STOP", data.decode("utf-8", errors="replace")[-4000:])
-                return rc, data.decode("utf-8", errors="replace")
+                    raise ControlStop("POLICY_STOP", "" if binary else data.decode("utf-8", errors="replace")[-4000:])
+                return rc, bytes(data) if binary else data.decode("utf-8", errors="replace")
         finally:
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=5)
 
-def worker(image, command, *, seconds=45, expected_stop=None, relay_dir=None, stop_event=None):
+def volume_worker_flags(name, volume=None):
+    flags=worker_flags(name)
+    if volume is not None:
+        index=flags.index("--tmpfs")
+        if not flags[index+1].startswith("/workspace:"):
+            raise RuntimeError("workspace mount policy mismatch")
+        del flags[index:index+2]
+        flags += ["--mount","type=volume,src="+volume+",dst=/workspace,volume-nocopy"]
+    return flags
+
+def worker(image, command, *, seconds=45, expected_stop=None, relay_dir=None, stop_event=None,
+           workspace_volume=None, stopped_collector=None):
     name = "sofie-m02-" + uuid.uuid4().hex
     try:
-        flags=worker_flags(name)
+        flags=volume_worker_flags(name,workspace_volume)
         if relay_dir is not None:
             relay_dir=Path(relay_dir).resolve(strict=True)
             if not (relay_dir/"api.sock").is_socket() or set(p.name for p in relay_dir.iterdir())!={"api.sock"}:
@@ -73,6 +84,11 @@ def worker(image, command, *, seconds=45, expected_stop=None, relay_dir=None, st
         info = inspect("container", name)
         h = info["HostConfig"]
         mounts=info["Mounts"]
+        if workspace_volume is not None:
+            matches=[m for m in mounts if m["Destination"]=="/workspace"]
+            if len(matches)!=1 or matches[0]["Type"]!="volume" or matches[0].get("Name")!=workspace_volume or not matches[0]["RW"]:
+                raise RuntimeError("workspace volume mismatch")
+            mounts=[m for m in mounts if m["Destination"]!="/workspace"]
         mount_ok=(not mounts if relay_dir is None else len(mounts)==1 and mounts[0]["Type"]=="bind" and mounts[0]["Source"]==str(relay_dir) and mounts[0]["Destination"]=="/relay" and mounts[0]["RW"] is False)
         if (info["Image"] != image or not h["ReadonlyRootfs"] or
                 h["NetworkMode"] != "none" or h["Privileged"] or
@@ -80,7 +96,7 @@ def worker(image, command, *, seconds=45, expected_stop=None, relay_dir=None, st
                 h["Memory"] != 1024**3 or h["MemorySwap"] != 1024**3 or
                 h["NanoCpus"] != 10**9 or h["PidsLimit"] != 64 or
                 h["CapDrop"] != ["ALL"] or
-                set(h["Tmpfs"]) != {"/workspace", "/tmp", "/probe"} or
+                set(h["Tmpfs"]) != ({"/tmp", "/probe"} if workspace_volume is not None else {"/workspace", "/tmp", "/probe"}) or
                 info["Config"]["User"] != "10001:10001"):
             raise RuntimeError("worker configuration mismatch")
         try:
@@ -100,6 +116,8 @@ def worker(image, command, *, seconds=45, expected_stop=None, relay_dir=None, st
         result = json.loads(rows[0][len("SOFIE_CONTROL "):])
         if result.get("status") != "PASS":
             raise RuntimeError("control failed")
+        if stopped_collector is not None:
+            stopped_collector(inspect("container", name))
         return result
     finally:
         if docker("ps", "-aq", "--filter", "name=^/" + name + "$"):
