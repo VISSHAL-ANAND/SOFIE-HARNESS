@@ -963,11 +963,22 @@
           "status": "IMPLEMENTED_CI_PENDING",
           "path": "sofie_telemetry.py",
           "note": "Existing attempt receipt transaction persists normalized redacted report/hash for success/failure and repository promotion. Workflow summary aggregates provider counters/unknowns and verification timings; no new database or changed admission."
+        },
+        {
+          "kind": "offline_ci",
+          "revision": "ef62789e698c1a0c70dcc4ee8a9fbcaf0d2fa013",
+          "status": "PASS",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50026184570",
+          "tests": 200,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "actual_upstream_attempts": 0,
+          "scope": "Normalized request/tool/verification telemetry and ledger integration. Six dedicated tests plus existing scheduler/repository regression assertions; deterministic offline only."
         }
       ],
       "blockers": [
-        "CI/regression qualification of unified telemetry implementation pending.",
-        "Unified time/step/tool limits and child/auxiliary admission accounting still require implementation and qualification; hard provider token constraints remain unqualified."
+        "Unified durable time/step/tool and child/auxiliary resource admission still requires implementation and qualification; hard provider token constraints remain unqualified. No general live repository execution or new routing enabled."
       ],
       "external_gate": null
     },
@@ -2776,6 +2787,10 @@
     {
       "date": "2026-12-17",
       "reason": "Operator defers further live benchmarking and authorizes product work. M03.3 local methodology rules frozen, M04.1 eligible; M00 and M10.1 retain exact institutional/holdout and formal evaluation dependencies. No requirement waived."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "M04.1 telemetry slice implemented and independently verified by CI (200/200). Gate remains IN_PROGRESS until resource admission is implemented and qualified."
     }
   ]
 }
