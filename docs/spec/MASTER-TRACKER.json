@@ -358,14 +358,22 @@
       "depends_on": [
         "M02.1"
       ],
-      "state": "READY",
+      "state": "IN_PROGRESS",
       "requirements_owned": [],
       "legacy_tasks_owned": [
         "F1.5"
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "revision": "7aaa30b433dd7dfb39d9d76a1fe85c40fa17b288",
+          "kind": "implementation_pending_execution",
+          "status": "UNKNOWN",
+          "note": "Scripted offline native capability control in qualified image; actual host relay policy, denied controls and foreground timeout/background reconciliation still pending. No live shell."
+        }
+      ],
       "blockers": [],
-      "external_gate": null
+      "external_gate": null,
+      "execution_base": "68ba3cd17bc9fd30fdbefef24ecc7a3650c6d5b0"
     },
     {
       "id": "M02.3",
