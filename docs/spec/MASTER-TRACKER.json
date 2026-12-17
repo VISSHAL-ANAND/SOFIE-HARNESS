@@ -986,11 +986,25 @@
             "sofie_acceptance.py"
           ],
           "note": "Optional serial offline-only resource limits on existing relay; model-step admission, validated tool slots and elapsed boundary. Report per-test outcomes, revision and hash. No live enablement or new database."
+        },
+        {
+          "kind": "offline_ci_per_case",
+          "revision": "caeff1ee28ae7bcce18fba9bd05d1537f4ac83f4",
+          "status": "PASS",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50089834079",
+          "tests": 209,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "actual_upstream_attempts": 0,
+          "report": "docs/evidence/test-runs/50089834079.json",
+          "ci_manifest": "docs/evidence/test-runs/50089834079-ci.json",
+          "report_sha256": "323d1c8ecaa0282d1df4b4720cf5079ef5948a1e48a94961d7e2104db064c996",
+          "scope": "Offline serial relay resource controls (including actual Unix socket mock relay) and durable test evidence. No live enablement."
         }
       ],
       "blockers": [
-        "CI qualification of resource controls and per-case evidence export pending.",
-        "Durable workflow resource approval/reservation and auxiliary attribution still pending; no live profile enablement or hard provider token claim."
+        "Durable workflow resource approval/reservation, supervisor-wide deadline, and auxiliary/child accounting still require integration and qualification; hard provider token budget unqualified. New relay resource profile remains offline-only."
       ],
       "external_gate": null
     },
@@ -2803,6 +2817,10 @@
     {
       "date": "2026-12-17",
       "reason": "M04.1 telemetry slice implemented and independently verified by CI (200/200). Gate remains IN_PROGRESS until resource admission is implemented and qualified."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "M04.1 offline controller controls and durable per-case evidence passed 209/209 tests. Exact canonical report reconstructed and hash checked; CI compile and committed snapshot passed. Gate remains in progress."
     }
   ]
 }
