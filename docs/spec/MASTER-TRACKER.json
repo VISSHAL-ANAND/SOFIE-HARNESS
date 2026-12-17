@@ -369,9 +369,21 @@
           "kind": "implementation_pending_execution",
           "status": "UNKNOWN",
           "note": "Scripted offline native capability control in qualified image; actual host relay policy, denied controls and foreground timeout/background reconciliation still pending. No live shell."
+        },
+        {
+          "revision": "e64192b1441fd9e71cbb811a5b2f17e8967bd91d",
+          "kind": "operator_reported_native_control",
+          "status": "UNKNOWN",
+          "error": "DEADLINE",
+          "qualification_sha256": "17c1839f3177613bf8a01a1241e47fa3e110f8ed9ab7d4e0827314ae9b2fc68a",
+          "runtime_image_id": "sha256:e1c3cc7d945f88f594fcb217213ad7a1bd0805fe85bf0e8e2cc09331cb8a68cd",
+          "inference": false,
+          "note": "90-second bounded attach stopped; partial worker output was discarded by old controller. Missing rg is a confirmed dependency gap, not confirmed cause of timeout."
         }
       ],
-      "blockers": [],
+      "blockers": [
+        "Native capability probe timed out; retry only after pinned search dependency and bounded diagnostics correction."
+      ],
       "external_gate": null,
       "execution_base": "68ba3cd17bc9fd30fdbefef24ecc7a3650c6d5b0"
     },

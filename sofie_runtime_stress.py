@@ -16,33 +16,35 @@ import uuid
 from sofie_runtime_qualify import PIN, ROOT, docker, inspect, qualify, worker_flags
 
 class ControlStop(RuntimeError):
-    pass
+    def __init__(self, reason, output=""):
+        super().__init__(reason)
+        self.output = output
 
 def bounded(argv, *, seconds, limit=65536):
     """Bound actual attach output and elapsed time, not only saved log size."""
     deadline = time.monotonic() + seconds
+    data = bytearray()
     with subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
         try:
             with selectors.DefaultSelector() as sel:
                 sel.register(proc.stdout, selectors.EVENT_READ)
-                data = bytearray()
                 while True:
                     remaining = deadline - time.monotonic()
                     if remaining <= 0 or not sel.select(remaining):
-                        raise ControlStop("DEADLINE")
+                        raise ControlStop("DEADLINE", data.decode("utf-8", errors="replace")[-4000:])
                     chunk = os.read(proc.stdout.fileno(), min(8192, limit + 1 - len(data)))
                     if not chunk:
                         break
                     data.extend(chunk)
                     if len(data) > limit:
-                        raise ControlStop("OUTPUT_LIMIT")
+                        raise ControlStop("OUTPUT_LIMIT", data.decode("utf-8", errors="replace")[-4000:])
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    raise ControlStop("DEADLINE")
+                    raise ControlStop("DEADLINE", data.decode("utf-8", errors="replace")[-4000:])
                 try:
                     rc = proc.wait(timeout=remaining)
                 except subprocess.TimeoutExpired as exc:
-                    raise ControlStop("DEADLINE") from exc
+                    raise ControlStop("DEADLINE", data.decode("utf-8", errors="replace")[-4000:]) from exc
                 return rc, data.decode("utf-8", errors="replace")
         finally:
             if proc.poll() is None:
