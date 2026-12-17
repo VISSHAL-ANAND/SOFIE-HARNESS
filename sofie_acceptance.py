@@ -18,14 +18,22 @@ import unittest
 HERE=Path(__file__).resolve().parent
 
 
-def offline():
+def offline(report_path=None):
+    import sofie_test_evidence as evidence
+    from datetime import datetime,timezone
     stream=io.StringIO()
+    identity=evidence.repository_identity(HERE) if report_path is not None else None
+    started=datetime.now(timezone.utc).isoformat()
     suite=unittest.defaultTestLoader.discover(str(HERE/"tests"),pattern="test_sofie*.py")
+    planned=evidence.inventory(suite)
     with contextlib.redirect_stdout(stream),contextlib.redirect_stderr(stream):
-        result=unittest.TextTestRunner(stream=stream,verbosity=1).run(suite)
+        result=unittest.TextTestRunner(stream=stream,verbosity=1,resultclass=evidence.RecordingResult).run(suite)
+    detail=evidence.report(result,planned,identity,started)
+    if report_path is not None:
+        evidence.save_and_emit(detail,report_path)
     if not result.wasSuccessful():
         print(stream.getvalue(),file=sys.stderr)
-    return {"status":"PASS" if result.wasSuccessful() else "FAIL",
+    return {"status":detail["status"],
             "tests":result.testsRun,"failures":len(result.failures),"errors":len(result.errors),
             "skipped":len(result.skipped)}
 
@@ -80,13 +88,16 @@ def main(argv=None):
     parser.add_argument("--offline",action="store_true",help="Run only the credential-free unit/integration suite")
     parser.add_argument("--repository-offline",action="store_true",help="Consolidated M02 credential-free gate; requires qualified local images")
     parser.add_argument("--evidence",type=Path)
+    parser.add_argument("--test-report",type=Path,help="Write exclusive sanitized offline per-case evidence JSON")
     parser.add_argument("--relay-receipt",type=Path)
     args=parser.parse_args(argv)
     if args.repository_offline and (args.offline or args.evidence is None or args.relay_receipt is None):
         parser.error("--repository-offline requires --evidence and --relay-receipt, without --offline")
+    if args.test_report is not None and not args.offline:
+        parser.error("--test-report requires --offline")
     os.umask(0o077)
     report={"kind":"verified-execution-v1-acceptance","mode":"OFFLINE" if args.offline else "DETERMINISTIC",
-            "model_inference":False,"offline":offline(),"status":"BLOCKED"}
+            "model_inference":False,"offline":offline(args.test_report),"status":"BLOCKED"}
     if report["offline"]["status"]=="PASS" and not report["offline"]["skipped"]:
         if args.repository_offline:
             from sofie_repository_acceptance import run

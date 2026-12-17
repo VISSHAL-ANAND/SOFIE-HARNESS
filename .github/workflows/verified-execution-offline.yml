@@ -21,7 +21,7 @@ jobs:
       - name: Compile Python sources
         run: python3 -m compileall -q sofie*.py runtime tests
       - name: Run consolidated offline suite
-        run: python3 sofie_acceptance.py --offline
+        run: python3 sofie_acceptance.py --offline --test-report "$RUNNER_TEMP/sofie-test-report.json"
       - name: Capture actual committed SOFIE repository
         if: github.ref == 'refs/heads/repository-engineering-v1'
         run: |

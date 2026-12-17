@@ -7,6 +7,8 @@ import json
 import socketserver
 import ssl
 import threading
+import time
+from runtime.resource_limits import ResourceLimits
 from urllib.error import HTTPError
 from urllib.request import Request, build_opener, HTTPSHandler, ProxyHandler
 
@@ -85,8 +87,13 @@ def inspect_response(raw, stream, model, validator):
 
 class ProductController(ec.Controller):
     """Phase 0 EC-01 reservation/settlement plus product failure circuit."""
-    def __init__(self, max_requests, *, serial=False):
-        super().__init__(max_requests)
+    def __init__(self, max_requests, *, serial=False, limits=None, clock=time.monotonic):
+        if limits is not None and (not isinstance(limits,ResourceLimits) or not serial):
+            raise ValueError("resource profile requires serial admission")
+        super().__init__(max_requests,clock=clock)
+        self.limits=limits
+        self.tool_slots=0
+        self.released_responses=set()
         self.consecutive_failures = 0
         self.lock = threading.RLock()
         self.sealed = False
@@ -96,12 +103,74 @@ class ProductController(ec.Controller):
         with self.lock:
             if self.sealed:
                 return None
+            if self.limits is not None:
+                code=self.resource_stop()
+                if code is None and len(self.reservations)>=self.limits.model_steps:
+                    code="MODEL_STEP_BUDGET_EXHAUSTED"
+                if code is not None:
+                    self.denied+=1
+                    self.stop_resource(code)
+                    return None
             if self.serial and len(self.reservations)!=len(self.receipts):
                 self.denied+=1
                 self.stop_reason="CONCURRENT_REQUEST_DENIED"
                 self.stop_requested.set()
                 return None
             return super().reserve()
+
+    def resource_stop(self):
+        if self.limits is not None and (self.clock()-self.started)*1000>=self.limits.elapsed_ms:
+            return "RESOURCE_DEADLINE"
+        return None
+
+    def stop_resource(self,code):
+        # Caller owns controller lock; preserve any earlier stop reason.
+        if self.stop_reason is None: self.stop_reason=code
+        self.stop_requested.set()
+
+    def transport_timeout(self,maximum):
+        with self.lock:
+            if self.limits is None: return maximum
+            remaining=self.limits.elapsed_ms/1000-(self.clock()-self.started)
+            if remaining<=0:
+                self.stop_resource("RESOURCE_DEADLINE")
+                raise ValueError("resource deadline")
+            return min(maximum,remaining)
+
+    def authorize_response(self,index,validated_calls):
+        """Charge validated slots at response admission, not tool completion.
+
+        The caller must use the exact count from the existing protocol guard.
+        Rejected/uncertain responses never grant additional execution capacity.
+        """
+        with self.lock:
+            if self.limits is None: return None
+            code=self.resource_stop()
+            if code is None and (self.sealed or self.stop_requested.is_set()):
+                code="CONTROLLER_STOPPED"
+            if code is None and (index not in self.reservations or index in self.receipts
+                    or index in self.released_responses or type(validated_calls) is not int
+                    or not 0<=validated_calls<=8):
+                code="RESOURCE_RESPONSE_INVALID"
+            if code is None and self.tool_slots+validated_calls>self.limits.tool_slots:
+                code="TOOL_SLOT_BUDGET_EXHAUSTED"
+            if code is not None:
+                self.stop_resource(code)
+                return code
+            self.tool_slots+=validated_calls
+            self.released_responses.add(index)
+            return None
+
+    def snapshot(self):
+        with self.lock:
+            result=super().snapshot()
+            if self.limits is not None:
+                result["resource_profile"]={"limits":self.limits.receipt(),
+                    "model_steps_admitted":len(self.reservations),
+                    "tool_slots_admitted":self.tool_slots,
+                    "response_admissions":len(self.released_responses),
+                    "provider_hard_token_limit":"UNQUALIFIED"}
+            return result
 
     def seal(self):
         # Closing a successful worker is not a budget exhaustion or circuit stop.
@@ -186,18 +255,25 @@ class Handler(baseline.Handler):
             request = Request(BASE + "/chat/completions", json.dumps(body).encode(),
                               {"Authorization":"Bearer "+self.server.key,
                                "Content-Type":"application/json","Accept-Encoding":"identity"})
-            with self.server.opener.open(request, timeout=TRANSPORT_TIMEOUT) as response:
+            with self.server.opener.open(request, timeout=controller.transport_timeout(TRANSPORT_TIMEOUT)) as response:
                 status = getattr(response, "status", 200)
                 mime = response.headers.get_content_type()
                 payload = response.read(baseline.MAX_RESPONSE + 1)
             outcome = "response_rejected"
-            metadata, reason = inspect_response(payload, body["stream"], self.server.model, self.server.validator)
+            validated_calls=None
+            def validate_count(raw,stream):
+                nonlocal validated_calls
+                validated_calls=self.server.validator(raw,stream)
+                return validated_calls
+            metadata, reason = inspect_response(payload, body["stream"], self.server.model, validate_count)
             if status != 200:
                 reason = "UPSTREAM_HTTP"
             elif mime != ("text/event-stream" if body["stream"] else "application/json"):
                 reason = "CONTENT_TYPE"
             if reason is None and controller.stop_requested.is_set():
                 reason="CONTROLLER_STOPPED"
+            if reason is None:
+                reason=controller.authorize_response(index,validated_calls)
             if reason is None:
                 if guard is not None:
                     self.shell_token=guard.arm(self.server.repository_policy.calls(payload,body["stream"]))
@@ -239,6 +315,8 @@ class Relay(socketserver.ThreadingUnixStreamServer):
         if bounded_repository and (repository_policy is None or shell_guard is None or
                                    not controller.serial or controller.max_requests>6):
             raise ValueError("bounded repository relay requires guarded serial budget")
+        if controller.limits is not None and mock_opener is None:
+            raise ValueError("resource profile is offline-only until qualification")
         if repository_policy is not None:
             if (mock_opener is None and not bounded_repository) or context_mode != "verbatim":
                 raise ValueError("repository relay profile is offline-only")
