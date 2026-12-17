@@ -310,7 +310,22 @@
       "legacy_tasks_owned": [
         "F1.1"
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "revision": "29e5f0a92ccdae656209cc7fcef583c9087996fe",
+          "kind": "operator_reported_local_preflight",
+          "status": "PREFLIGHT_PASS",
+          "offline_tests": 139,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "runtime_image_id": "sha256:e1c3cc7d945f88f594fcb217213ad7a1bd0805fe85bf0e8e2cc09331cb8a68cd",
+          "project_image_id": "sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7",
+          "lock_sha256": "ce7a70c90a6dd80a0f24d9306a7a590770faf2cf91bf1e318729e8759fbdb997",
+          "inference": false,
+          "note": "Both runtime and project static isolation/disk preflight passed; active limits and SDK startup remain unverified."
+        }
+      ],
       "blockers": [],
       "external_gate": null,
       "execution_base": "2dd23f25c59a5b771caa616632e620cd545a422d"
