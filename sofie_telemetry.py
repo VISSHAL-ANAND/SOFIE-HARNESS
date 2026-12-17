@@ -18,6 +18,9 @@ REASONS={
     "TOOL_SLOT_BUDGET_EXHAUSTED":"BUDGET",
     "RESOURCE_DEADLINE":"TIMEOUT",
     "RESOURCE_RESPONSE_INVALID":"POLICY",
+    "AUXILIARY_BUDGET_EXHAUSTED":"BUDGET",
+    "CLOCK_IDENTITY_CHANGED":"POLICY",
+    "CLOCK_INVALID":"POLICY",
     "CONCURRENT_REQUEST_DENIED":"POLICY",
     "MATCHED_REQUEST_REJECTED":"POLICY",
     "MATCHED_TOOL_REJECTED":"POLICY",
@@ -160,7 +163,8 @@ def attempt_report(row,a,receipt,verification=None,actual=None):
     # A workflow is a provider-accounted operation. Local verifier costs have
     # no model calls; other future auxiliary/child work is not invented.
     report={"schema":"operation-telemetry/v1","run_id":row["id"],"attempt_id":aid,
-        "task_id":a["task_id"],"binding_sha256":digest_value(row.get("binding_hash")),
+        "task_id":a["task_id"],"execution_scope":"OFFLINE_FIXTURE_ONLY" if "resource_profile" in binding else "STANDARD",
+        "binding_sha256":digest_value(row.get("binding_hash")),
         "model":enum(obj(binding.get("policy")).get("model"),("sofie-code-0","sofie-think-0")),
         "request_budget":{"reserved":allowance,"settled_actual":actual},
         "request_inventory":inventory,"requests":rows,
@@ -218,6 +222,7 @@ def summarize(row):
                   "complete_settled_requests":sum(actuals) if all(x is not None for x in actuals) else None},
         "provider_usage":provider,"attempts":reports,
         "token_estimates":None,"child_operations":"NOT_ENABLED",
+        "resource_budget":row.get("resources"),
         "limits":{"workflow_request_count":"ENFORCED_BY_LEDGER",
                   "hard_provider_token_budget":"UNQUALIFIED",
                   "workflow_time_step_tool_budget":"NOT_YET_QUALIFIED"}}

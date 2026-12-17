@@ -111,6 +111,11 @@ def execute_workflow(root,rid,key,*,builder=None,runner=None,readiness=True):
             return current_workflow_summary(root,rid)
         view=spec.load(root,row["spec_id"])
         binding=row["binding"]
+        if row.get("resources") is not None:
+            if builder is None or runner is None or readiness or key!="local-fixture":
+                raise AdmissionError("Resource workflow is offline-fixture only; live profile not qualified.")
+            if wf.block_exhausted_resources(root,rid):
+                return current_workflow_summary(root,rid)
         if "repository" in binding:
             raise AdmissionError("Live repository execution blocked: general native shell supervision is not qualified.")
         done=set(row["checkpoint"]["evidence"]["verified_tasks"])
@@ -141,7 +146,8 @@ def execute_workflow(root,rid,key,*,builder=None,runner=None,readiness=True):
             receipt=(builder or runtime.build)(root,session,names,key,
                 initial=row["checkpoint"]["payload"]["files"],
                 context_mode=binding["policy"]["context_policy"],writable=task["files"],
-                request_limit=attempt["allowance"],attempt_id=attempt["attempt_id"])
+                request_limit=attempt["allowance"],attempt_id=attempt["attempt_id"],
+                **({"resource_limits":attempt["resource_limits"]} if "resource_limits" in attempt else {}))
             outcome=wf.complete(root,rid,attempt["attempt_id"],receipt,runner=runner)
         except BaseException:
             # An unresolved RUNNING intent survives restart; no blind replay.
@@ -163,7 +169,8 @@ def workflow_summary(row):
             "attempts":[{"task_id":a["task_id"],"attempt_id":a["id"],"status":a["status"],
                          "actual":a["actual"],"allowance":a["allowance"],
                          "usage":report["provider_usage"]} for a,report in zip(attempts,measurement["attempts"])],
-            "telemetry":measurement,
+            "telemetry":measurement,"resource_budget":row.get("resources"),
+            "execution_scope":"OFFLINE_FIXTURE_ONLY" if row.get("resources") is not None else "STANDARD",
             "project_modified":False,"external_fallback":False}
 
 

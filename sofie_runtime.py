@@ -19,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 # Reuse the qualified bounded protocol implementation, not benchmark orchestration.
 sys.path.insert(0, str(HERE / "research" / "phase-0"))
 import coding_pilot as protocol
+from runtime.resource_limits import ResourceLimits
 import live_sdk_relay as transport
 from runtime import product_relay as controlled
 
@@ -316,7 +317,8 @@ def decode_candidates(rows, files):
 def source_identity():
     paths = [Path(__file__), HERE / "runtime" / "product_agent.ts",
              Path(protocol.__file__), Path(transport.__file__),
-             Path(controlled.__file__), Path(controlled.ec.__file__), Path(controlled.projection.__file__)]
+             Path(controlled.__file__), Path(controlled.ec.__file__), Path(controlled.projection.__file__),
+             HERE / "runtime" / "resource_limits.py"]
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 
 
@@ -336,7 +338,8 @@ def mock_qualified(root, session_id, files, writable=None):
                     and row.get("files") == files and row.get("write_files", files) == writes
                     and row.get("container_removed") is True
                     and row.get("source_hashes") == expected
-                    and row.get("actual_upstream_attempts") == 0):
+                    and row.get("actual_upstream_attempts") == 0
+                    and row.get("resource_limits") is None):
                 return True
         except (OSError, ValueError, AttributeError):
             continue
@@ -344,14 +347,16 @@ def mock_qualified(root, session_id, files, writable=None):
 
 
 def build(root, session, files, key=None, *, initial=None, context_mode="verbatim",
-          writable=None, request_limit=CAP, attempt_id=None):
+          writable=None, request_limit=CAP, attempt_id=None, resource_limits=None):
     # Scoped workflows always start from an approved complete snapshot.
     files = approved_files(files)
     mock = key is None
+    if resource_limits is not None and (not mock or not isinstance(resource_limits,ResourceLimits)):
+        raise ValueError("Resource-controlled native runtime is mock-only.")
     writes = write_scope(files, writable)
     if attempt_id is not None and (mock or not isinstance(attempt_id, str) or not re.fullmatch(r"[a-f0-9]{32}", attempt_id)):
         raise ValueError("Invalid workflow attempt identity.")
-    if type(request_limit) is not int or not 1 <= request_limit <= CAP or (mock and request_limit != CAP):
+    if type(request_limit) is not int or not 1 <= request_limit <= CAP or (mock and resource_limits is None and request_limit != CAP):
         raise ValueError("Invalid runtime request limit.")
     if not mock and initial is None and set(writes) != set(files):
         raise ValueError("Scoped edit requires initial snapshot.")
@@ -389,6 +394,7 @@ def build(root, session, files, key=None, *, initial=None, context_mode="verbati
                                   if initial is not None else None),
                "max_requests": request_limit, "max_output_tokens_per_request": OUTPUT_CAP,
                "context_policy": context_mode,
+               "resource_limits":resource_limits.receipt() if resource_limits is not None else None,
                "source_hashes": source_identity(),
                "adapter_sha256": hashlib.sha256(adapter.read_bytes()).hexdigest()}
     seed = {f: (READ_MARKER if mock and f not in writes else "") for f in files} if initial is None else initial
@@ -400,7 +406,7 @@ def build(root, session, files, key=None, *, initial=None, context_mode="verbati
                 "prompt": "Write and read the harmless fixture marker." if mock else session["task"],
                 "files": files, "write_files": writes, "initial": seed}))
             sock = relay_path / "api.sock"
-            controller = controlled.ProductController(request_limit)
+            controller = controlled.ProductController(request_limit,serial=resource_limits is not None,limits=resource_limits)
             with controlled.Relay(str(sock), session["model"], "mock-only" if mock else key,
                 controller, lambda raw, stream: validate_scoped_response(raw, stream, files, writes),
                 mock_opener=Mock(session["model"], writes[0], next((f for f in files if f not in writes), None)) if mock else None,
@@ -424,23 +430,27 @@ def build(root, session, files, key=None, *, initial=None, context_mode="verbati
                     subprocess.run(cmd, check=True, timeout=30, stdout=subprocess.DEVNULL)
                     inspect = json.loads(subprocess.check_output(["docker", "inspect", name], timeout=30))[0]
                     assert_isolation(inspect, relay_path, adapter)
+                    if controller.poll_resource_deadline():
+                        raise ValueError("Resource deadline before worker start.")
                     with (directory / "worker.log").open("wb") as log:
                         proc = subprocess.Popen(["docker", "start", "-a", name], stdout=log, stderr=subprocess.STDOUT)
                         deadline = time.monotonic() + WORKER_TIMEOUT
                         try:
                             while proc.poll() is None:
-                                if controller.stop_requested.is_set() or time.monotonic() >= deadline:
+                                if controller.poll_resource_deadline() or controller.stop_requested.is_set() or time.monotonic() >= deadline:
                                     receipt["worker_stop_reason"] = controller.snapshot()["stop_reason"] or "WORKER_TIMEOUT"
                                     subprocess.run(["docker", "stop", "-t", "2", name], stdout=subprocess.DEVNULL,
                                                    stderr=subprocess.DEVNULL, timeout=20, check=False)
                                     break
                                 time.sleep(0.1)
                             receipt["worker_exit"] = proc.wait(timeout=15)
+                            controller.poll_resource_deadline()
                         finally:
                             if proc.poll() is None:
                                 proc.kill()
                                 proc.wait(timeout=10)
                 finally:
+                    controller.poll_resource_deadline()
                     controller.seal()
                     relay.shutdown()
                     thread.join(timeout=5)

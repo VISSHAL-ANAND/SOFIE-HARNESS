@@ -1001,10 +1001,22 @@
           "ci_manifest": "docs/evidence/test-runs/50089834079-ci.json",
           "report_sha256": "323d1c8ecaa0282d1df4b4720cf5079ef5948a1e48a94961d7e2104db064c996",
           "scope": "Offline serial relay resource controls (including actual Unix socket mock relay) and durable test evidence. No live enablement."
+        },
+        {
+          "kind": "durable_resource_integration",
+          "status": "CI_PENDING",
+          "files": [
+            "sofie_resource_budget.py",
+            "sofie_workflow.py",
+            "sofie_engine.py",
+            "sofie_runtime.py"
+          ],
+          "note": "Offline-only explicit workflow resource profile bound to existing ledger; reserve steps/tool slots conservatively; charge verifier batches before dispatch; monotonic boot-clock deadline; mock worker supervisor observes deadline. No live/child dispatch."
         }
       ],
       "blockers": [
-        "Durable workflow resource approval/reservation, supervisor-wide deadline, and auxiliary/child accounting still require integration and qualification; hard provider token budget unqualified. New relay resource profile remains offline-only."
+        "CI and actual isolated native supervisor qualification pending.",
+        "Production workflow resource profile remains offline-only; hard provider token constraints and live child routing unqualified."
       ],
       "external_gate": null
     },

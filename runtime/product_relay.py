@@ -128,6 +128,12 @@ class ProductController(ec.Controller):
         if self.stop_reason is None: self.stop_reason=code
         self.stop_requested.set()
 
+    def poll_resource_deadline(self):
+        with self.lock:
+            code=self.resource_stop()
+            if code is not None: self.stop_resource(code)
+            return code is not None
+
     def transport_timeout(self,maximum):
         with self.lock:
             if self.limits is None: return maximum

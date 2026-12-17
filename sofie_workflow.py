@@ -13,6 +13,7 @@ import time
 import uuid
 
 import sofie_telemetry as telemetry
+import sofie_resource_budget as resources
 
 SCHEMA=4
 MAX_BUDGET=128
@@ -184,7 +185,7 @@ def read_checkpoint(db,rid,cid):
     return record
 
 
-def create(root,view,manifest,files,policy,identity,budget,*,repository_base=None):
+def create(root,view,manifest,files,policy,identity,budget,*,repository_base=None,resource_limits=None):
     """Internal admission; caller holds the spec session lock and approves the manifest."""
     from sofie_spec import load
     from sofie_repository import snapshot
@@ -203,6 +204,9 @@ def create(root,view,manifest,files,policy,identity,budget,*,repository_base=Non
         validate_repository_mapping(manifest,current)
     require(identity==current_identity(),"Execution environment identity mismatch.")
     binding=binding_for(current,manifest,files,policy,identity,repository=repository_base is not None)
+    if resource_limits is not None:
+        require(repository_base is None,"Repository resource profile not yet qualified.")
+        binding["resource_profile"]=resources.bind(resource_limits)
     payload=snapshot_payload(files) if repository_base is None else None
     if repository_base is not None:
         import sofie_artifacts as artifacts
@@ -240,7 +244,8 @@ def inspect(root,rid):
         attempts=[dict(r) for r in db.execute("SELECT * FROM ve_attempts WHERE run_id=? ORDER BY rowid",(rid,))]
         for item in attempts:
             item["receipt"]=json.loads(item["receipt"]) if item["receipt"] else None
-        row.update(remaining=row["budget"]-row["charged"],checkpoint=cp,attempts=attempts)
+        row.update(remaining=row["budget"]-row["charged"],checkpoint=cp,attempts=attempts,
+                   resources=resources.state(row,attempts))
         return row
 
 
@@ -285,11 +290,57 @@ def reserve(root,rid,task_id,expected_head,identity,limit=MAX_ATTEMPT):
         require(not prior or (len(prior)==1 and prior[0][0]=="FAILED"),
                 "Only one repair after a settled observed failure is allowed.")
         aid=uuid.uuid4().hex
-        db.execute("INSERT INTO ve_attempts(id,run_id,task_id,head,allowance,actual,status,receipt,created,epoch) VALUES(?,?,?,?,?,NULL,'RUNNING',NULL,?,?)",
-                   (aid,rid,task_id,expected_head,allowance,now(),row["epoch"]))
+        allowance,resource=resources.admit(row,resource_attempts(db,rid),aid,allowance)
+        initial_receipt=canonical({"resource_reservation":resource}) if resource is not None else None
+        db.execute("INSERT INTO ve_attempts(id,run_id,task_id,head,allowance,actual,status,receipt,created,epoch) VALUES(?,?,?,?,?,NULL,'RUNNING',?,?,?)",
+                   (aid,rid,task_id,expected_head,allowance,initial_receipt,now(),row["epoch"]))
         db.execute("UPDATE ve_runs SET charged=charged+?,status='RUNNING' WHERE id=?",(allowance,rid))
         event(db,rid,"RESERVED",aid)
-        return {"attempt_id":aid,"allowance":allowance,"head":expected_head,"task_id":task_id}
+        return {"attempt_id":aid,"allowance":allowance,"head":expected_head,"task_id":task_id,
+                **({"resource_limits":resource["limits"]} if resource is not None else {})}
+
+
+def resource_attempts(db,rid):
+    return [dict(a) for a in db.execute("SELECT * FROM ve_attempts WHERE run_id=? ORDER BY rowid",(rid,))]
+
+
+def block_exhausted_resources(root,rid):
+    with transaction(root) as db:
+        row=run_row(db,rid)
+        if row["status"]!="READY" or resources.profile(row) is None: return False
+        state=resources.state(row,resource_attempts(db,rid))
+        if state["stop_reason"] is None: return False
+        db.execute("UPDATE ve_runs SET status='BLOCKED' WHERE id=?",(rid,))
+        event(db,rid,state["stop_reason"])
+        return True
+
+
+def begin_resource_verification(root,rid,aid,receipt):
+    with transaction(root) as db:
+        row=run_row(db,rid);a=active_attempt(db,row,aid)
+        r=resources.reservation(row,a)
+        require(resources.validate_runtime(row,a,receipt),"Unsettled resource-controlled runtime.")
+        require(resources.remaining_time(resources.profile(row))[0]>0,"Resource deadline.")
+        require(not r["verification_started"],"Verification already started; no replay.")
+        r["verification_started"]=True
+        db.execute("UPDATE ve_attempts SET receipt=? WHERE id=?",(canonical({"resource_reservation":r}),aid))
+        event(db,rid,"RESOURCE_VERIFICATION_STARTED",aid)
+
+
+def resource_observer(root,rid,aid,runner):
+    def observe(files,calls):
+        # Charge every actual batch, including bounded shrinking, before dispatch.
+        with transaction(root) as db:
+            row=run_row(db,rid);a=active_attempt(db,row,aid)
+            r=resources.reservation(row,a)
+            state=resources.state(row,resource_attempts(db,rid))
+            require(r["verification_started"] and state["remaining"]["elapsed_ms"]>0
+                    and state["remaining"]["auxiliary_batches"]>0,"Auxiliary resource exhausted.")
+            r["auxiliary"].append({"id":aid+":verify:"+str(len(r["auxiliary"])+1),"kind":"VERIFIER_BATCH"})
+            db.execute("UPDATE ve_attempts SET receipt=? WHERE id=?",(canonical({"resource_reservation":r}),aid))
+            event(db,rid,"AUXILIARY_RESERVED",aid)
+        return runner(files,calls)
+    return observe
 
 
 def settled_usage(receipt,allowance):
@@ -316,6 +367,8 @@ def settle_failed(root,rid,aid,*,observed_fail,receipt,verification=None):
                 and row["head"]==a["head"],"Attempt no longer owns current head.")
         require(isinstance(receipt,dict),"Invalid receipt.")
         actual=settled_usage(receipt,a["allowance"])
+        if resources.profile(row) is not None and not resources.validate_runtime(row,a,receipt):
+            actual=None
         settled=actual is not None
         status="FAILED" if observed_fail is True and settled else "RECOVERY_REQUIRED"
         # Store bounded numeric/status metadata only, no key, source or raw model output.
@@ -323,7 +376,8 @@ def settle_failed(root,rid,aid,*,observed_fail,receipt,verification=None):
               "actual":actual if settled else None,"verification":verification,
               "build_id":receipt.get("build_id"),"execution_control":receipt.get("execution_control"),
               "context_projection":receipt.get("context_projection"),
-              **telemetry.persist(row,a,receipt,verification,actual)}
+              **telemetry.persist(row,a,receipt,verification,actual),
+              **resources.keep(row,a)}
         refund=a["allowance"]-actual if settled else 0
         db.execute("UPDATE ve_attempts SET actual=?,status=?,receipt=? WHERE id=?",
                    (actual if settled else None,status,canonical(safe),aid))
@@ -331,6 +385,8 @@ def settle_failed(root,rid,aid,*,observed_fail,receipt,verification=None):
                          (rid,a["task_id"],a["head"],a["epoch"])).fetchone()[0]
         next_state=("READY" if status=="FAILED" and prior==1 and row["charged"]-refund<row["budget"]
                     else "FAILED" if status=="FAILED" else "RECOVERY_REQUIRED")
+        if next_state=="READY" and resources.profile(row) is not None and resources.state(row,resource_attempts(db,rid))["stop_reason"]:
+            next_state="BLOCKED"
         db.execute("UPDATE ve_runs SET charged=charged-?,status=? WHERE id=?",(refund,next_state,rid))
         event(db,rid,status,aid)
         return next_state
@@ -406,10 +462,20 @@ def complete(root,rid,aid,receipt,*,runner=None):
         return settle_failed(root,rid,aid,observed_fail=False,receipt=receipt)
     verified=set(row["checkpoint"]["evidence"]["verified_tasks"])|{a["task_id"]}
     ordered=[t for t in row["binding"]["order"] if t in verified]
+    if resources.profile(row) is not None:
+        # Resource-controlled workflows cannot invoke the production verifier yet.
+        require(runner is not None,"Resource workflow is offline-fixture only.")
+        try:
+            begin_resource_verification(root,rid,aid,receipt)
+        except (ValueError,OSError,KeyError,TypeError):
+            return settle_failed(root,rid,aid,observed_fail=False,receipt=receipt)
+        runner=resource_observer(root,rid,aid,runner)
     kwargs={} if runner is None else {"runner":runner}
     started=time.monotonic()
     result=verify(after,row["binding"]["manifest"],view,ordered,**kwargs)
     result["operation_elapsed_ms"]=round((time.monotonic()-started)*1000,2)
+    if resources.profile(row) is not None and resources.remaining_time(resources.profile(row))[0]<=0:
+        result.update(status="UNKNOWN",reason="RESOURCE_DEADLINE")
     if result["status"]!="PASS":
         return settle_failed(root,rid,aid,observed_fail=result["status"]=="FAIL"
                              and result.get("container_removed") is True,
@@ -430,23 +496,29 @@ def complete(root,rid,aid,receipt,*,runner=None):
     cid,record=checkpoint(row["head"],payload,evidence)
     with transaction(root) as db:
         latest=run_row(db,rid)
-        active_attempt(db,latest,aid)
+        latest_attempt=active_attempt(db,latest,aid)
         assert_current(root,latest,identity())
         require(latest["binding_hash"]==row["binding_hash"] and latest["head"]==row["head"],
                 "Workflow changed during verification.")
         actual=settled_usage(receipt,a["allowance"])
         require(actual is not None,"Attempt accounting became uncertain.")
+        if resources.profile(latest) is not None:
+            require(resources.remaining_time(resources.profile(latest))[0]>0 and
+                    resources.validate_runtime(latest,latest_attempt,receipt),"Resource evidence became uncertain.")
         db.execute("INSERT INTO ve_checkpoints VALUES(?,?,?,?,?)",
                    (rid,cid,record["parent"],canonical(payload),canonical(evidence)))
         safe={"actual":actual,"build_id":receipt["build_id"],"checkpoint":cid,
               "execution_control":receipt.get("execution_control"),
               "context_projection":receipt.get("context_projection"),
-              **telemetry.persist(row,a,receipt,result,actual)}
+              **telemetry.persist(row,a,receipt,result,actual),
+              **resources.keep(latest,latest_attempt)}
         db.execute("UPDATE ve_attempts SET status='VERIFIED',actual=?,receipt=? WHERE id=?",
                    (actual,canonical(safe),aid))
         charged=latest["charged"]-a["allowance"]+actual
         status=("VERIFIED" if len(ordered)==len(latest["binding"]["order"]) else
                 "READY" if charged<latest["budget"] else "BLOCKED")
+        if status=="READY" and resources.profile(latest) is not None and resources.state(latest,resource_attempts(db,rid))["stop_reason"]:
+            status="BLOCKED"
         db.execute("UPDATE ve_runs SET head=?,charged=?,status=? WHERE id=?",(cid,charged,status,rid))
         event(db,rid,"PROMOTED",aid)
     return status
@@ -508,6 +580,8 @@ def rewind(root,rid,target):
         require(cursor==target and cursor is not None,"Checkpoint is not an ancestor of current head.")
         cp=read_checkpoint(db,rid,target)
         status="READY" if row["charged"]<row["budget"] else "BLOCKED"
+        if status=="READY" and resources.profile(row) is not None and resources.state(row,resource_attempts(db,rid))["stop_reason"]:
+            status="BLOCKED"
         db.execute("UPDATE ve_runs SET head=?,status=?,epoch=epoch+1 WHERE id=?",(target,status,rid))
         event(db,rid,"REWIND")
         return {"run_id":rid,"head":target,"status":status,

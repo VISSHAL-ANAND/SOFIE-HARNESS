@@ -194,7 +194,7 @@ def identity():
     paths=[Path(__file__),WORKER,Path(wf.__file__),here/"sofie_spec.py",
            here/"sofie_engine.py",here/"sofie_repository.py",here/"sofie.py",
            here/"sofie_workflow.py",here/"sofie_candidate.py",here/"sofie_artifacts.py",
-           here/"sofie_telemetry.py"]
+           here/"sofie_telemetry.py",here/"sofie_resource_budget.py"]
     return {"adapter":ADAPTER,"image":runtime.IMAGE,"runtime":runtime.source_identity(),
             "components":{str(p.resolve().relative_to(here)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}}
 
