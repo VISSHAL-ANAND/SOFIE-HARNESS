@@ -7,8 +7,8 @@
   "status_authority": "This file; update with evidence at end of every work session",
   "current_branch": "repository-engineering-v1",
   "base_code": "a46857531cb5c0b0de1d1f626afdba66a8bee204",
-  "next_ready": "M03.3",
-  "current_gate": "M03",
+  "next_ready": "M04.1",
+  "current_gate": "M04",
   "status_legend": {
     "READY": "eligible after plan approval",
     "READY_PARALLEL": "non-live parallel work eligible after approval",
@@ -919,12 +919,21 @@
       "depends_on": [
         "M03.2"
       ],
-      "state": "READY",
+      "state": "ACCEPTED_SCOPE",
       "requirements_owned": [],
       "legacy_tasks_owned": [],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "methodology_document",
+          "status": "LOCAL_PROTOCOL_FROZEN",
+          "path": "docs/spec/M03-EVALUATION-METHODOLOGY.md",
+          "model_requests": 0,
+          "note": "Reuse historical pinned corpus proposal without fetching holdout. Freeze disjoint partition rule and two exploratory repeats; formal sample size/manifest/institutional approval not established. Preserve all formal release verdicts."
+        }
+      ],
       "blockers": [],
-      "external_gate": null
+      "external_gate": null,
+      "accepted_scope": "Local evaluation rules, deterministic repository partition, exploratory repeats, default quantitative targets, uncertainty/invalid-run policy and local ADR frozen. Exact selected holdout IDs, formal sample power, sponsor-approved thresholds/quota and deployment inventory remain M00/M10.1 gates; no live campaign now per operator."
     },
     {
       "id": "M04.1",
@@ -932,7 +941,7 @@
       "depends_on": [
         "M03.3"
       ],
-      "state": "PENDING",
+      "state": "READY",
       "requirements_owned": [
         "CORE-08",
         "CORE-10",
@@ -2746,6 +2755,10 @@
     {
       "date": "2026-12-17",
       "reason": "Close M03.2 on successful operator-reported matched exploratory pair. M03.3 is next; operator requests no further live benchmarking now. Methodology-only work may proceed without inference; no dependency waiver or formal release acceptance."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "Operator defers further live benchmarking and authorizes product work. M03.3 local methodology rules frozen, M04.1 eligible; M00 and M10.1 retain exact institutional/holdout and formal evaluation dependencies. No requirement waived."
     }
   ]
 }
