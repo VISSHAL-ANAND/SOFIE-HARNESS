@@ -5,6 +5,8 @@ tool is deliberately not in RepositoryPolicy's execution allowlist.
 """
 import json
 import threading
+
+import sofie_runtime  # initialize the existing pinned protocol import path
 from runtime import product_relay as relay
 from runtime.repository_policy import RepositoryPolicy, strict_json
 from runtime.benchmark_cli_fixture import catalog

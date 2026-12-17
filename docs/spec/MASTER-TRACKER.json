@@ -797,6 +797,17 @@
           "cleanup": "PASS",
           "review_sha256": "236e03686d90cb4a2019caf2549a986f565bedaf0ffbdb1985780018484e4698",
           "note": "Both actual CLI runs have identical seven-tool catalog and request fields; no treatment applied. CLI sampling fields absent; max_completion_tokens 4096."
+        },
+        {
+          "revision": "b21cb9894fc363b764f9d21ce5ca5854fcbbb7bc",
+          "kind": "offline_ci",
+          "status": "FAIL",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49999322745",
+          "tests": 183,
+          "failures": 0,
+          "errors": 1,
+          "skipped": 0,
+          "reason": "New benchmark relay imported product_relay before sofie_runtime initialized the existing Phase 0 protocol import path. Fix import order without changing safety checks."
         }
       ],
       "blockers": [
