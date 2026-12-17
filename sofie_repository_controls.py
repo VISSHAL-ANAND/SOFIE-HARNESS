@@ -116,6 +116,10 @@ def control(image,mode,adapter, *, workspace_volume=None, stopped_collector=None
                 source=adapter.replace("const mode=process.argv[2]", "const mode="+json.dumps(mode), 1)
                 if source==adapter:
                     raise RuntimeError("adapter mode binding failed")
+                if workspace_volume is not None:
+                    if "const seeded=false" not in source:
+                        raise RuntimeError("adapter seed binding failed")
+                    source=source.replace("const seeded=false","const seeded=true",1)
                 result=worker(image,["bun","-e",source],seconds=90,
                               relay_dir=tmp,stop_event=stop,workspace_volume=workspace_volume,
                               stopped_collector=stopped_collector,

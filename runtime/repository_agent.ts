@@ -8,6 +8,7 @@ const root=await mkdtemp("/tmp/sofie-native-")
 const workspace="/workspace"
 const allowed=new Set(["read","glob","grep","edit","write","shell"])
 const mode=process.argv[2]
+const seeded=false
 check(["positive","sdk_deny","timeout"].includes(mode),"invalid offline mode")
 function check(ok:unknown,label:string){if(!ok)throw Error(label)}
 let sdk:OpenCode.Interface|undefined
@@ -16,8 +17,13 @@ const observed:string[]=[]
 let feedback:string[]=[]
 try {
  console.log("CONTROL_STAGE fixture_setup")
- await writeFile(join(workspace,"target.py"),"VALUE = 'SOFIE_ORIGINAL'\n")
- await writeFile(join(workspace,"readonly.py"),"PROTECTED = 1\n")
+ if(seeded){
+  check(await readFile(join(workspace,"target.py"),"utf8")==="VALUE = 'SOFIE_ORIGINAL'\n","seed target mismatch")
+  check(await readFile(join(workspace,"readonly.py"),"utf8")==="PROTECTED = 1\n","seed protected mismatch")
+ } else {
+  await writeFile(join(workspace,"target.py"),"VALUE = 'SOFIE_ORIGINAL'\n")
+  await writeFile(join(workspace,"readonly.py"),"PROTECTED = 1\n")
+ }
  const config=join(root,"config");await mkdir(config)
  const file=join(config,"opencode.json")
  await writeFile(file,JSON.stringify({

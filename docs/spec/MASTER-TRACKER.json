@@ -460,8 +460,18 @@
       "state": "IN_PROGRESS",
       "requirements_owned": [],
       "legacy_tasks_owned": [],
-      "evidence": [],
-      "blockers": [],
+      "evidence": [
+        {
+          "revision": "32b06f06c5f164d2c9607b7783a77926c58fc3a1",
+          "kind": "ci",
+          "status": "PASS",
+          "url": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49985387343",
+          "note": "Candidate archive validation and artifact unit controls passed. Docker storage and actual stopped collection pending."
+        }
+      ],
+      "blockers": [
+        "Local Docker named tmpfs volume and stopped-worker collection must be proven. If storage persistence or bound fails, block candidate collection."
+      ],
       "external_gate": null,
       "execution_base": "647cd98b08deda2eadd99316d3881535eda90c2e"
     },

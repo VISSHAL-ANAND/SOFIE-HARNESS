@@ -59,9 +59,22 @@ def bounded(argv, *, seconds, limit=65536, stop_event=None, binary=False):
                 proc.kill()
                 proc.wait(timeout=5)
 
+VOLUME_OPTIONS={"type":"tmpfs","device":"tmpfs","o":"size=128m,uid=10001,gid=10001,mode=0700,nosuid,nodev"}
+
+def verify_workspace_volume(volume):
+    if not re.fullmatch(r"sofie-m02-work-[a-f0-9]{32}",volume):
+        raise RuntimeError("unexpected workspace volume name")
+    info=inspect("volume",volume)
+    if (info["Name"]!=volume or info["Driver"]!="local" or
+            info.get("Options")!=VOLUME_OPTIONS or
+            (info.get("Labels") or {}).get("sofie.attempt")!=volume.rsplit("-",1)[1]):
+        raise RuntimeError("unqualified workspace volume")
+    return info
+
 def volume_worker_flags(name, volume=None):
     flags=worker_flags(name)
     if volume is not None:
+        verify_workspace_volume(volume)
         index=flags.index("--tmpfs")
         if not flags[index+1].startswith("/workspace:"):
             raise RuntimeError("workspace mount policy mismatch")
