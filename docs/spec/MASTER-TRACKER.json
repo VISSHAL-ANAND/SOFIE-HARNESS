@@ -1132,15 +1132,25 @@
       "depends_on": [
         "M04.1"
       ],
-      "state": "READY",
+      "state": "IN_PROGRESS",
       "requirements_owned": [
         "CORE-06"
       ],
       "legacy_tasks_owned": [
         "F2.2"
       ],
-      "evidence": [],
-      "blockers": [],
+      "evidence": [
+        {
+          "kind": "context_audit_implementation",
+          "status": "CI_PENDING",
+          "path": "runtime/context_audit.py",
+          "note": "Offline-only audited exact duplicate reads with prior full anchor, exact reconstruction, unchanged instruction/settings/call identity, wire bytes and null provider savings; no new live mode."
+        }
+      ],
+      "blockers": [
+        "Offline audit tests and actual retained native projection qualification pending.",
+        "Task-aware source selection, native compaction and overflow recovery not yet implemented; deployment capacity/tokenizer unknown."
+      ],
       "external_gate": null
     },
     {

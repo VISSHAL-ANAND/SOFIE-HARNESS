@@ -9,6 +9,7 @@ import ssl
 import threading
 import time
 from runtime.resource_limits import ResourceLimits
+from runtime import context_audit
 from urllib.error import HTTPError
 from urllib.request import Request, build_opener, HTTPSHandler, ProxyHandler
 
@@ -32,6 +33,8 @@ def prepare(raw, model, context_mode="verbatim"):
 
 
 def project_request(body, mode):
+    if mode == "audited":
+        return context_audit.project(body,projection)
     if mode == "compact":
         return projection.project(body)
     if mode != "verbatim":
@@ -332,8 +335,10 @@ class Relay(socketserver.ThreadingUnixStreamServer):
                 raise ValueError("repository relay profile is offline-only")
             self.prepare_request = repository_policy.prepare
             self.validator = repository_policy.validate
-        if context_mode not in ("verbatim", "compact"):
+        if context_mode not in ("verbatim", "compact", "audited"):
             raise ValueError("unsupported context policy")
+        if context_mode=="audited" and mock_opener is None:
+            raise ValueError("audited context mode is offline-only")
         self.context_mode = context_mode
         self.context_receipts = {}
         self.invalid_requests = 0

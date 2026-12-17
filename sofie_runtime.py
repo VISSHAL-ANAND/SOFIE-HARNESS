@@ -318,7 +318,7 @@ def source_identity():
     paths = [Path(__file__), HERE / "runtime" / "product_agent.ts",
              Path(protocol.__file__), Path(transport.__file__),
              Path(controlled.__file__), Path(controlled.ec.__file__), Path(controlled.projection.__file__),
-             HERE / "runtime" / "resource_limits.py"]
+             HERE / "runtime" / "resource_limits.py", HERE / "runtime" / "context_audit.py"]
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 
 
