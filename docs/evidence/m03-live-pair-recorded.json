@@ -1,0 +1,106 @@
+{
+  "schema": "m03-live-pair-summary/v1",
+  "provenance": "Operator-provided terminal output in chat; original private receipt not independently read or rerun. Runner CI and unchanged runtime independently checked via GitHub in preceding turn.",
+  "status": "M03_LIVE_PAIR_RECORDED",
+  "revision": "10f10a42853429abd035c017328be0ae630386c3",
+  "runner_revision": "66197cf3237daaa1e50b6c30f395301e69ca03a1",
+  "runner_ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50001203462",
+  "pair": "3d9e1a32d1714a3ebca737654b8caa43",
+  "protocol_sha256": "46dc713eafd78da804ae311898500eaab1d6e7f937c64ea879bfe5d2406ed6e5",
+  "runner_sha256": "ce6a743014484c10e8fa5dcaf4bd42147f8bf30bb43df02229621e8cb254dd24",
+  "guarded_receipt_sha256": "215dcb549a9e3832845fa8be9b8a83110940a0897ad387964698ceb3619f67cd",
+  "model": "sofie-code-0",
+  "deployment_identity": "UNKNOWN",
+  "order": [
+    "A",
+    "B"
+  ],
+  "observed_local_window": "2026-12-17 14:36:51–14:39:08 Asia/Kolkata",
+  "base_manifest_sha256": "3a08dd8554cc0c2631c3ec2fd4bc6ca43175466e45581f4ef414c6f62ec35ea9",
+  "catalog_sha256": "59a11720255ad74fe2b64220fb086a428d5f19b2da60c2d73126ba8cbb023935",
+  "evaluator_manifest_sha256": "ba35e862db34255285b489dc0d735c57343a775b7c104fa01ba6209e46728762",
+  "evaluator_sha256": "80d3a7bab880bb2690e8c719ac408764831a28d3b9d1740eec0534d591d1821b",
+  "review_sha256": "8d1e662b5b7d7036c49bbd24972a46debedf8f5f14161ed656c229faf225c9b5",
+  "authorized_caps": {
+    "requests_per_arm": 6,
+    "requests_per_pair": 12,
+    "requested_output_tokens_per_request": 4096,
+    "worker_seconds": 180,
+    "request_body_bytes": 131072
+  },
+  "actual_upstream_attempts": 8,
+  "complete_pair_usage": {
+    "prompt_tokens": 23270,
+    "completion_tokens": 778,
+    "total_tokens": 24048
+  },
+  "runs": [
+    {
+      "arm": "A",
+      "candidate_sha256": "f71966e153de948a1288f0e5134e819a4e31eec2f403bfb62e17368c7c9a2655",
+      "usage": {
+        "prompt_tokens": 11592,
+        "completion_tokens": 362,
+        "total_tokens": 11954
+      },
+      "upstream_elapsed_ms": 6172.2,
+      "worker_elapsed_ms": 21130.37,
+      "evaluator_elapsed_ms": 1052.08,
+      "total_elapsed_ms": 23622.13,
+      "status": "MEASURED",
+      "correctness": "PASS",
+      "task_conformant": true,
+      "attempts": 4,
+      "settled": 4,
+      "accepted": 4,
+      "missing_usage": 0,
+      "transport_errors": 0,
+      "tool_failures": 0,
+      "denied": 0,
+      "worker_removed": true,
+      "workspace_removed": true,
+      "evaluator_removed": true,
+      "budget_intervention_activated": false
+    },
+    {
+      "arm": "B",
+      "candidate_sha256": "639f3b86e0df2de6941019e55fa4247daa693cde49548735549bd346751d9d22",
+      "usage": {
+        "prompt_tokens": 11678,
+        "completion_tokens": 416,
+        "total_tokens": 12094
+      },
+      "upstream_elapsed_ms": 9561.73,
+      "worker_elapsed_ms": 23932.21,
+      "evaluator_elapsed_ms": 1005.12,
+      "total_elapsed_ms": 26217.13,
+      "status": "MEASURED",
+      "correctness": "PASS",
+      "task_conformant": true,
+      "attempts": 4,
+      "settled": 4,
+      "accepted": 4,
+      "missing_usage": 0,
+      "transport_errors": 0,
+      "tool_failures": 0,
+      "denied": 0,
+      "worker_removed": true,
+      "workspace_removed": true,
+      "evaluator_removed": true,
+      "budget_intervention_activated": false
+    }
+  ],
+  "host_apply": false,
+  "previous_evidence": [
+    "m03-live-pair-incomplete.json",
+    "m03-gateway-diagnostic.json",
+    "m03-guarded-cli-controls.json"
+  ],
+  "campaign_accounting": {
+    "actual_upstream_attempts": 12,
+    "known_total_tokens": 32555,
+    "complete_total_tokens": null,
+    "note": "Completed pair 24048 + diagnostic 5741 + first accepted request in incomplete pair 2766; one HTTP 500 request has unknown usage."
+  },
+  "interpretation": "Both configurations completed the same small exploratory coding task with identical review digest and independent correctness PASS. B observed +140 tokens (+1.17%) and +2595 ms (+10.99%) versus A. Neither arm activated budget exhaustion; observed differences are not attributable to the stop intervention. One complete matched pair is not a full harness benchmark or statistical proof of improvement. Prior failed pair and auxiliary diagnostic retained; earlier HTTP 500 cause and underlying deployment identity remain unknown."
+}

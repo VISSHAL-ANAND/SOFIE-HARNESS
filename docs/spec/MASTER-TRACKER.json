@@ -7,7 +7,7 @@
   "status_authority": "This file; update with evidence at end of every work session",
   "current_branch": "repository-engineering-v1",
   "base_code": "a46857531cb5c0b0de1d1f626afdba66a8bee204",
-  "next_ready": "M03.2",
+  "next_ready": "M03.3",
   "current_gate": "M03",
   "status_legend": {
     "READY": "eligible after plan approval",
@@ -834,7 +834,7 @@
       "depends_on": [
         "M03.1"
       ],
-      "state": "IN_PROGRESS",
+      "state": "ACCEPTED_SCOPE",
       "requirements_owned": [
         "RES-01"
       ],
@@ -895,13 +895,23 @@
           ],
           "reason": "Retain exact frozen order and conditions to investigate whether the previously incomplete pair can complete after successful two-request diagnostic. Not a replacement of failed evidence, not a statistical repeat campaign.",
           "limitations": "Root cause of earlier HTTP 500 unknown. New interactive source disclosure still required. No authorization for any further pairs or diagnostic inference."
+        },
+        {
+          "kind": "operator_reported_live_pair",
+          "status": "M03_LIVE_PAIR_RECORDED",
+          "revision": "10f10a42853429abd035c017328be0ae630386c3",
+          "github_evidence": "docs/evidence/m03-live-pair-recorded.json",
+          "actual_upstream_attempts": 8,
+          "complete_total_tokens": 24048,
+          "arm_a": "PASS",
+          "arm_b": "PASS",
+          "cleanup": "PASS",
+          "note": "Identical review hash, four requests per arm. B used 140 more tokens and 2595 ms more wall time; stop intervention not triggered. No superiority claim."
         }
       ],
-      "blockers": [
-        "Fresh pair execution and independent evaluator results pending; stop on policy or transport failure. Original gateway failure root cause and deployment identity remain unknown."
-      ],
-      "external_gate": "Separate benchmark quota approval; record deployment uncertainty",
-      "next_command": "python3 sofie_benchmark_live.py --readiness-receipt \"$HOME/sofie-m03-evidence/cli-1797491449/receipt.json\" --guarded-receipt \"$HOME/sofie-m03-evidence/guarded-1797492141/receipt.json\" --evidence \"$HOME/sofie-m03-evidence/live-pair-$(date +%s)\" --live"
+      "blockers": [],
+      "external_gate": null,
+      "accepted_scope": "One complete matched exploratory component-level live pair recorded, with previous incomplete trial and diagnostic usage preserved. No broad benchmark or formal release verdict."
     },
     {
       "id": "M03.3",
@@ -909,7 +919,7 @@
       "depends_on": [
         "M03.2"
       ],
-      "state": "PENDING",
+      "state": "READY",
       "requirements_owned": [],
       "legacy_tasks_owned": [],
       "evidence": [],
@@ -2732,6 +2742,10 @@
     {
       "date": "2026-12-17",
       "reason": "Operator explicitly authorizes one fresh matched pair with at most 12 Code requests and no automatic retries. Retain incomplete trial and diagnostic evidence; frozen runtime/order unchanged."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "Close M03.2 on successful operator-reported matched exploratory pair. M03.3 is next; operator requests no further live benchmarking now. Methodology-only work may proceed without inference; no dependency waiver or formal release acceptance."
     }
   ]
 }
