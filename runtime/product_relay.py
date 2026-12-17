@@ -129,7 +129,7 @@ class Handler(baseline.Handler):
             raw = self.rfile.read(size)
             if len(raw) != size:
                 raise ValueError("size")
-            body = prepare(raw, self.server.model)
+            body = self.server.prepare_request(raw, self.server.model)
             body, context_receipt = project_request(body, self.server.context_mode)
         except (ValueError, TypeError, OSError, KeyError, AttributeError, IndexError):
             with self.server.controller.lock:
@@ -183,11 +183,17 @@ class Relay(socketserver.ThreadingUnixStreamServer):
     daemon_threads = True
     block_on_close = False
 
-    def __init__(self,path,model,key,controller,validator,mock_opener=None,context_mode="verbatim"):
+    def __init__(self,path,model,key,controller,validator,mock_opener=None,context_mode="verbatim",repository_policy=None):
         if model not in protocol.MODELS:
             raise ValueError("unapproved model")
         self.model,self.key = model,key
         self.controller,self.validator = controller,validator
+        self.prepare_request = prepare
+        if repository_policy is not None:
+            if mock_opener is None or context_mode != "verbatim":
+                raise ValueError("repository relay profile is offline-only")
+            self.prepare_request = repository_policy.prepare
+            self.validator = repository_policy.validate
         if context_mode not in ("verbatim", "compact"):
             raise ValueError("unsupported context policy")
         self.context_mode = context_mode

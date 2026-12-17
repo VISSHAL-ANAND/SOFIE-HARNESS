@@ -379,10 +379,35 @@
           "runtime_image_id": "sha256:e1c3cc7d945f88f594fcb217213ad7a1bd0805fe85bf0e8e2cc09331cb8a68cd",
           "inference": false,
           "note": "90-second bounded attach stopped; partial worker output was discarded by old controller. Missing rg is a confirmed dependency gap, not confirmed cause of timeout."
+        },
+        {
+          "revision": "4507e42b971719b98ca8d2a061ecf51ea9bc6943",
+          "kind": "operator_reported_local_native_control",
+          "status": "NATIVE_CAPABILITIES_PASS",
+          "qualification_sha256": "17c1839f3177613bf8a01a1241e47fa3e110f8ed9ab7d4e0827314ae9b2fc68a",
+          "runtime_image_id": "sha256:cfbf041ffb1879f4042dbfa4a5a23a6c62faeedb01bf03e8115a9c6868d1abf2",
+          "parent_image_id": "sha256:e1c3cc7d945f88f594fcb217213ad7a1bd0805fe85bf0e8e2cc09331cb8a68cd",
+          "rg_archive_sha256": "54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0",
+          "rg_binary_sha256": "a60f4ad2206cb0234c077d9789231fd8a0f9895ff2e2dbbb3d2c944dc14b2613",
+          "native_tools": [
+            "glob",
+            "grep",
+            "read",
+            "edit",
+            "write",
+            "shell"
+          ],
+          "fixture_requests": 7,
+          "tool_failures": 0,
+          "blocked_fetches": 3,
+          "model_requests": 0,
+          "protected_bytes_preserved": true,
+          "inference": false,
+          "note": "Scripted in-process provider and derived isolation passed. Actual repository host relay, SDK denial and shell timeout/background handling remain pending."
         }
       ],
       "blockers": [
-        "Native capability probe timed out; retry only after pinned search dependency and bounded diagnostics correction."
+        "Actual Docker-to-host repository relay integration, SDK denied-action controls, and shell background/timeout reconciliation remain pending; live repository shell must stay off."
       ],
       "external_gate": null,
       "execution_base": "68ba3cd17bc9fd30fdbefef24ecc7a3650c6d5b0"
