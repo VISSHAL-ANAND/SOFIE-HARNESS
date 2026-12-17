@@ -20,7 +20,7 @@ class ControlStop(RuntimeError):
         super().__init__(reason)
         self.output = output
 
-def bounded(argv, *, seconds, limit=65536):
+def bounded(argv, *, seconds, limit=65536, stop_event=None):
     """Bound actual attach output and elapsed time, not only saved log size."""
     deadline = time.monotonic() + seconds
     data = bytearray()
@@ -30,8 +30,12 @@ def bounded(argv, *, seconds, limit=65536):
                 sel.register(proc.stdout, selectors.EVENT_READ)
                 while True:
                     remaining = deadline - time.monotonic()
-                    if remaining <= 0 or not sel.select(remaining):
+                    if stop_event is not None and stop_event.is_set():
+                        raise ControlStop("POLICY_STOP", data.decode("utf-8", errors="replace")[-4000:])
+                    if remaining <= 0:
                         raise ControlStop("DEADLINE", data.decode("utf-8", errors="replace")[-4000:])
+                    if not sel.select(min(remaining, 0.2) if stop_event is not None else remaining):
+                        continue
                     chunk = os.read(proc.stdout.fileno(), min(8192, limit + 1 - len(data)))
                     if not chunk:
                         break
@@ -51,16 +55,24 @@ def bounded(argv, *, seconds, limit=65536):
                 proc.kill()
                 proc.wait(timeout=5)
 
-def worker(image, command, *, seconds=45, expected_stop=None):
+def worker(image, command, *, seconds=45, expected_stop=None, relay_dir=None, stop_event=None):
     name = "sofie-m02-" + uuid.uuid4().hex
     try:
-        docker("create", *worker_flags(name), image, "-i",
+        flags=worker_flags(name)
+        if relay_dir is not None:
+            relay_dir=Path(relay_dir).resolve(strict=True)
+            if not (relay_dir/"api.sock").is_socket() or set(p.name for p in relay_dir.iterdir())!={"api.sock"}:
+                raise RuntimeError("relay mount inventory mismatch")
+            flags += ["--mount", "type=bind,src="+str(relay_dir)+",dst=/relay,readonly"]
+        docker("create", *flags, image, "-i",
                "PATH=/usr/local/bin:/usr/bin:/bin", "HOME=/tmp/home", *command)
         info = inspect("container", name)
         h = info["HostConfig"]
+        mounts=info["Mounts"]
+        mount_ok=(not mounts if relay_dir is None else len(mounts)==1 and mounts[0]["Type"]=="bind" and mounts[0]["Source"]==str(relay_dir) and mounts[0]["Destination"]=="/relay" and mounts[0]["RW"] is False)
         if (info["Image"] != image or not h["ReadonlyRootfs"] or
                 h["NetworkMode"] != "none" or h["Privileged"] or
-                h.get("Binds") or info["Mounts"] or
+                h.get("Binds") or not mount_ok or
                 h["Memory"] != 1024**3 or h["MemorySwap"] != 1024**3 or
                 h["NanoCpus"] != 10**9 or h["PidsLimit"] != 64 or
                 h["CapDrop"] != ["ALL"] or
@@ -68,7 +80,7 @@ def worker(image, command, *, seconds=45, expected_stop=None):
                 info["Config"]["User"] != "10001:10001"):
             raise RuntimeError("worker configuration mismatch")
         try:
-            rc, output = bounded(["docker", "start", "-a", name], seconds=seconds)
+            rc, output = bounded(["docker", "start", "-a", name], seconds=seconds,stop_event=stop_event)
         except ControlStop as exc:
             if str(exc) != expected_stop:
                 raise

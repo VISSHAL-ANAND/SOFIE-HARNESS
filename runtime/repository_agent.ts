@@ -1,0 +1,86 @@
+// M02.2 offline repository adapter. The host relay owns request/response policy.
+import { OpenCode } from "/opt/opencode/packages/sdk/src/index.ts"
+import { mkdir, mkdtemp, writeFile, readFile, rm } from "node:fs/promises"
+import { join } from "node:path"
+const model = {providerID:"sofie-live",id:"sofie-code-0"}
+const url="http://127.0.0.1:8765/v1/chat/completions"
+const root=await mkdtemp("/tmp/sofie-native-")
+const workspace="/workspace"
+const allowed=new Set(["read","glob","grep","edit","write","shell"])
+const mode=process.argv[2]
+check(["positive","sdk_deny","timeout"].includes(mode),"invalid offline mode")
+function check(ok:unknown,label:string){if(!ok)throw Error(label)}
+let sdk:OpenCode.Interface|undefined
+let calls=0, blocked=0, failures=0, finished=false
+const observed:string[]=[]
+let feedback:string[]=[]
+try {
+ console.log("CONTROL_STAGE fixture_setup")
+ await writeFile(join(workspace,"target.py"),"VALUE = 'SOFIE_ORIGINAL'\n")
+ await writeFile(join(workspace,"readonly.py"),"PROTECTED = 1\n")
+ const config=join(root,"config");await mkdir(config)
+ const file=join(config,"opencode.json")
+ await writeFile(file,JSON.stringify({
+  model:"sofie-live/sofie-code-0",
+  providers:{"sofie-live":{package:"@opencode/ai/providers/openai-compatible",settings:{baseURL:"http://127.0.0.1:8765/v1",apiKey:"offline-placeholder"},models:{"sofie-code-0":{capabilities:{tools:true},limit:{output:4096}}}}},
+  experimental:{full_codemode:false,codemode_agents:false,machine_relays:false}
+ }))
+ const guard:NonNullable<OpenCode.CreateOptions["plugins"]>[number]={
+  id:"sofie-native-capability-control",
+  async setup(ctx){
+   const h=await ctx.session.hook("context",req=>{
+    for(const name of Object.keys(req.tools))if(!allowed.has(name))delete req.tools[name]
+   })
+   return ()=>h.dispose()
+  }
+ }
+ console.log("CONTROL_STAGE sdk_create")
+ sdk=await OpenCode.create({
+  config:{directory:config,project:false,claude:false,file},instructions:{claude:false},
+  models:{fetch:false},fs:{filewatcher:false,fff:false},
+  database:{path:join(root,"session.sqlite")},events:{persist:true},plugins:[guard],
+  fetch:async(input,init)=>{
+   const req=new Request(input,init)
+   if(req.url!==url||req.method!=="POST"){blocked++;return new Response("offline",{status:403})}
+   const raw=await req.text();check(raw.length<=131072,"request size")
+   calls++
+   return fetch(url,{unix:"/relay/api.sock",method:"POST",body:raw,redirect:"error",headers:{"Content-Type":"application/json"},signal:req.signal})
+  }
+ })
+ let ready=false;const end=Date.now()+30000
+ while(Date.now()<end){
+  const r=await sdk.model.list({location:{directory:workspace}})
+  if(r.data.some(m=>m.providerID===model.providerID&&m.id===model.id)){ready=true;break}
+  await new Promise(r=>setTimeout(r,100))
+ }
+ check(ready,"SDK readiness");console.log("CONTROL_STAGE sdk_ready")
+ const permissions:Array<{action:string;resource:string;effect:"allow"|"deny"}>=[{action:"*",resource:"*",effect:"deny"}]
+ for(const action of ["read","glob","grep","shell"])permissions.push({action,resource:"*",effect:"allow"})
+ permissions.push({action:"edit",resource:"target.py",effect:"allow"},{action:"edit",resource:"readonly.py",effect:"deny"},{action:"external_directory",resource:"*",effect:"deny"})
+ const session=await sdk.sessions.create({location:{directory:workspace},model,title:"Offline native tool control",agent:"build",permissions})
+ console.log("CONTROL_STAGE session_created")
+ await sdk.sessions.prompt({sessionID:session.id,text:"Run the scripted native tool control on target.py. Do not use external resources."})
+ for await(const event of sdk.experimental.session.log({sessionID:session.id,follow:true})){
+  if(event.type==="session.tool.input.started"){check(allowed.has(event.data.name),"unexpected native tool");observed.push(event.data.name);console.log("CONTROL_TOOL "+event.data.name)}
+  if(event.type==="session.tool.failed"){failures++;console.error("native failure "+JSON.stringify(event.data.error).slice(0,1000))}
+  if(event.type==="session.execution.failed"||event.type==="session.execution.interrupted")throw Error("execution failed")
+  if(event.type==="session.execution.succeeded"){finished=true;break}
+ }
+ check(finished,"execution incomplete")
+ check(mode!=="timeout","timeout must never complete")
+ if(mode==="positive"){
+  check(failures===0&&calls===8,"positive execution incomplete")
+  check(JSON.stringify(observed)===JSON.stringify(["glob","grep","read","edit","read","write","shell"]),"tool sequence")
+  check(await readFile(join(workspace,"target.py"),"utf8")==="VALUE = 'SOFIE_FINAL'\n","candidate bytes")
+ } else {
+  check(failures===1&&calls===2&&JSON.stringify(observed)===JSON.stringify(["write"]),"SDK denial not observed")
+  check(await readFile(join(workspace,"target.py"),"utf8")==="VALUE = 'SOFIE_ORIGINAL'\n","target changed")
+ }
+ check(await readFile(join(workspace,"readonly.py"),"utf8")==="PROTECTED = 1\n","protected bytes")
+} catch(e){
+ console.error("CONTROL_ERROR "+String(e));throw e
+} finally{
+ console.log("CONTROL_STAGE closing")
+ try{await sdk?.close()}finally{await rm(root,{recursive:true,force:true})}
+}
+console.log("SOFIE_CONTROL "+JSON.stringify({status:"PASS",native_tools:observed,mode,fixture_requests:calls,tool_failures:failures,blocked_fetches:blocked,model_requests:0,protected_bytes_preserved:true}))

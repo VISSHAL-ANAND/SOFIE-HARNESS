@@ -404,10 +404,17 @@
           "protected_bytes_preserved": true,
           "inference": false,
           "note": "Scripted in-process provider and derived isolation passed. Actual repository host relay, SDK denial and shell timeout/background handling remain pending."
+        },
+        {
+          "revision": "694bee95ab68d29e601a53be7683178d8bac3c6a",
+          "kind": "ci",
+          "status": "PASS",
+          "url": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49983260615",
+          "note": "Credential-free policy and existing regression suite passed."
         }
       ],
       "blockers": [
-        "Actual Docker-to-host repository relay integration, SDK denied-action controls, and shell background/timeout reconciliation remain pending; live repository shell must stay off."
+        "Combined local Docker-to-host relay, SDK denied-action and timeout-triggered worker removal controls require execution; repository live transport disabled."
       ],
       "external_gate": null,
       "execution_base": "68ba3cd17bc9fd30fdbefef24ecc7a3650c6d5b0"
