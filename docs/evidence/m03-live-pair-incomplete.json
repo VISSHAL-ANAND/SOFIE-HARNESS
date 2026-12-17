@@ -1,0 +1,78 @@
+{
+  "schema": "m03-live-pair-summary/v1",
+  "provenance": "Operator terminal receipt supplied in chat; original local receipt bytes not independently read; CI confirmed via GitHub.",
+  "status": "M03_LIVE_PAIR_INCOMPLETE",
+  "revision": "66197cf3237daaa1e50b6c30f395301e69ca03a1",
+  "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50001203462",
+  "pair": "be5cf029ad094e21afd72a57960888df",
+  "protocol_sha256": "a9c00e104d76160fa285f3c9110af53d59b519e382ffe618c33e52971935e8f1",
+  "runner_sha256": "ce6a743014484c10e8fa5dcaf4bd42147f8bf30bb43df02229621e8cb254dd24",
+  "guarded_receipt_sha256": "215dcb549a9e3832845fa8be9b8a83110940a0897ad387964698ceb3619f67cd",
+  "observed_local_window": "2026-12-17 14:18:36–14:19:23 Asia/Kolkata",
+  "model": "sofie-code-0",
+  "deployment_identity": "UNKNOWN",
+  "order": [
+    "A",
+    "B"
+  ],
+  "authorized_budget": {
+    "per_arm": 6,
+    "pair": 12
+  },
+  "actual_upstream_attempts": 2,
+  "host_apply": false,
+  "runs": [
+    {
+      "arm": "A",
+      "attempt": "b0b3476ca43e40bcadf9e5c96f5a0c55",
+      "status": "UNKNOWN",
+      "execution": "POLICY_STOP",
+      "correctness": "UNKNOWN",
+      "worker_removed": true,
+      "workspace_removed": true,
+      "worker_elapsed_ms": 15589.16,
+      "total_elapsed_ms": 17247.82,
+      "relay_elapsed_ms": 17248.09,
+      "attempts": 2,
+      "settled": 2,
+      "accepted": 1,
+      "transport_errors": 1,
+      "invalid_requests": 0,
+      "denied": 0,
+      "stop_reason": "MATCHED_RELAY_REJECTED",
+      "known_usage": {
+        "prompt_tokens": 2737,
+        "completion_tokens": 29,
+        "total_tokens": 2766
+      },
+      "complete_usage": null,
+      "requests": [
+        {
+          "request": 1,
+          "http_status": 200,
+          "tool": "read",
+          "elapsed_ms": 1332.03,
+          "usage": {
+            "prompt_tokens": 2737,
+            "completion_tokens": 29,
+            "total_tokens": 2766
+          }
+        },
+        {
+          "request": 2,
+          "http_status": 500,
+          "reason": "UPSTREAM_HTTP",
+          "elapsed_ms": 708.01,
+          "usage": null
+        }
+      ],
+      "shell_pending": false
+    },
+    {
+      "arm": "B",
+      "status": "NOT_RUN",
+      "reason": "PREVIOUS_ARM_SAFETY_OR_CLEANUP_UNCERTAIN"
+    }
+  ],
+  "interpretation": "Upstream HTTP 500 after successful first request. Specific provider-side or request-compatibility cause unknown because error body and provider correlation ID were not retained. Successful cleanup is separately established; second arm blocked on relay rejection, not an observed cleanup failure. No performance or token comparison. Do not automatically retry; seek gateway-side diagnosis and separately authorize any new complete pair."
+}

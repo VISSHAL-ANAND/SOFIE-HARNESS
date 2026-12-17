@@ -847,14 +847,27 @@
           "status": "IMPLEMENTED_NOT_RUN",
           "path": "sofie_benchmark_live.py",
           "note": "One explicitly approved pair, exact accepted worker/policy bytes, same live HTTPS transport, no retries outside counted requests; actual live evidence pending."
+        },
+        {
+          "kind": "operator_reported_live_pair",
+          "revision": "66197cf3237daaa1e50b6c30f395301e69ca03a1",
+          "status": "M03_LIVE_PAIR_INCOMPLETE",
+          "github_evidence": "docs/evidence/m03-live-pair-incomplete.json",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50001203462",
+          "actual_upstream_attempts": 2,
+          "known_total_tokens": 2766,
+          "complete_total_tokens": null,
+          "arm_a": "UNKNOWN",
+          "arm_b": "NOT_RUN",
+          "cleanup": "PASS",
+          "reason": "HTTP 500 on second upstream request; safety stop. No benchmark outcome."
         }
       ],
       "blockers": [
-        "New runner CI must pass before use.",
-        "Separate operator source disclosure and quota approval for at most 12 SOFIE Code requests; deployment revision/quantization unknown."
+        "Diagnose gateway HTTP 500 on second request; no response error body or provider correlation ID retained. Ask institute gateway operator for logs in observed time window; no automatic retries.",
+        "Any new full pair needs explicit fresh quota/disclosure approval and documented rationale. M03.3 remains pending."
       ],
-      "external_gate": "Separate benchmark quota approval; record deployment uncertainty",
-      "next_command": "python3 sofie_benchmark_live.py --readiness-receipt \"$HOME/sofie-m03-evidence/cli-1797491449/receipt.json\" --guarded-receipt \"$HOME/sofie-m03-evidence/guarded-1797492141/receipt.json\" --evidence \"$HOME/sofie-m03-evidence/live-pair-$(date +%s)\" --live"
+      "external_gate": "Separate benchmark quota approval; record deployment uncertainty"
     },
     {
       "id": "M03.3",
@@ -2673,6 +2686,10 @@
     {
       "date": "2026-12-17",
       "reason": "M03.1 scoped technical acceptance: actual six guarded CLI controls plus CI and fixed exploratory protocol; M03.2 blocked on separate authorization and runner readiness."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "Record incomplete M03.2 pair, successful cleanup and unknown usage. No comparative claim, no rerun authorization."
     }
   ]
 }
