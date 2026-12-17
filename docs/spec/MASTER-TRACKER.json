@@ -1181,11 +1181,41 @@
           "status": "CI_PENDING",
           "path": "runtime/context_selection.py",
           "note": "Private snapshot-bound whole-file hints, explicit mandatory scope, Python static import closure, deterministic path/symbol ranking, exact deferred retrieval, conservative uncertainty fallback; no provider inference or permission changes."
+        },
+        {
+          "kind": "offline_ci_per_case",
+          "revision": "c4c047dd99266f0d58234abfdc4e08d85ad64d61",
+          "status": "PASS",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50098400999",
+          "tests": 230,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "actual_upstream_attempts": 0,
+          "report": "docs/evidence/test-runs/50098400999.json",
+          "ci_manifest": "docs/evidence/test-runs/50098400999-ci.json",
+          "report_sha256": "14c44c0dbc5e9b135d7c81a6dafd80a243320034d9aa9fa290a71f23937cf086",
+          "scope": "Bookkeeping baseline regression."
+        },
+        {
+          "kind": "offline_ci_per_case",
+          "revision": "fd2dc41dd51f1ebc5bebf19d426a3e0023962bcc",
+          "status": "PASS",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50099706261",
+          "tests": 239,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "actual_upstream_attempts": 0,
+          "report": "docs/evidence/test-runs/50099706261.json",
+          "ci_manifest": "docs/evidence/test-runs/50099706261-ci.json",
+          "report_sha256": "be1bed0e6be4a6a56b19920fbd12a97e55fda6b4b0afd413f600eb4277b65ba0",
+          "scope": "Nine real Git snapshot context-selection tests and full regression; no production integration or token measurement."
         }
       ],
       "blockers": [
-        "Repository context selection offline CI pending; no live integration.",
-        "Native retained-image projection, native compaction, overflow recovery and deployment-aware token measurement remain open."
+        "Repository selection prototype passed offline CI; not wired into live context or native retrieval yet.",
+        "Native retained-image projection qualification, native compaction, overflow recovery and deployment-aware token accounting remain open. No new live mode authorized."
       ],
       "external_gate": null
     },
@@ -3001,6 +3031,10 @@
     {
       "date": "2026-12-17",
       "reason": "M04.2 first audited duplicate-read slice passed 230/230 tests; archived baseline 223 and new 230 test reports. Scope remains offline."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "M04.2 repository context-selection prototype passed 239/239 tests. Archived baseline and new regression reports; offline-only static Python hints, no semantic completeness claim."
     }
   ]
 }
