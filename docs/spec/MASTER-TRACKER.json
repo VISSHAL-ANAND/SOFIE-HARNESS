@@ -1012,11 +1012,41 @@
             "sofie_runtime.py"
           ],
           "note": "Offline-only explicit workflow resource profile bound to existing ledger; reserve steps/tool slots conservatively; charge verifier batches before dispatch; monotonic boot-clock deadline; mock worker supervisor observes deadline. No live/child dispatch."
+        },
+        {
+          "kind": "offline_ci_per_case",
+          "revision": "21fa4364da123944de46e1dce91f2fb9f482c52e",
+          "status": "PASS",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50090224129",
+          "tests": 209,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "actual_upstream_attempts": 0,
+          "report": "docs/evidence/test-runs/50090224129.json",
+          "ci_manifest": "docs/evidence/test-runs/50090224129-ci.json",
+          "report_sha256": "166932434d00198db9f938c343e71e4666bdc3df3c7e6c9773df0a71927f59f6",
+          "scope": "Bookkeeping revision CI; same 209-test resource controller suite."
+        },
+        {
+          "kind": "offline_ci_per_case",
+          "revision": "47bf14f7868f5a2e90245eb363c8118732bd364f",
+          "status": "PASS",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50091921122",
+          "tests": 219,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "actual_upstream_attempts": 0,
+          "report": "docs/evidence/test-runs/50091921122.json",
+          "ci_manifest": "docs/evidence/test-runs/50091921122-ci.json",
+          "report_sha256": "b5184228d8c68bccaa110018b9ab017e91f73f0bb1ecbcf03e0fde730a809956",
+          "scope": "Durable SQLite resource reservation, boot-clock expiry, auxiliary verifier batch admission and offline mock supervisor poll controls. Docker supervisor execution not yet tested."
         }
       ],
       "blockers": [
-        "CI and actual isolated native supervisor qualification pending.",
-        "Production workflow resource profile remains offline-only; hard provider token constraints and live child routing unqualified."
+        "Actual retained-image native mock supervisor deadline and resource-stop qualification pending; CI only covers deterministic fixtures and controller polling.",
+        "Production resource profile remains offline-only. Hard provider token constraints and live child routing unqualified; no release verdict."
       ],
       "external_gate": null
     },
@@ -2833,6 +2863,10 @@
     {
       "date": "2026-12-17",
       "reason": "M04.1 offline controller controls and durable per-case evidence passed 209/209 tests. Exact canonical report reconstructed and hash checked; CI compile and committed snapshot passed. Gate remains in progress."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "Durable resource profile and auxiliary accounting passed 219/219 CI tests. Archived both intervening bookkeeping and implementation runs with verified per-case report hashes. Actual isolated native qualification remains."
     }
   ]
 }
