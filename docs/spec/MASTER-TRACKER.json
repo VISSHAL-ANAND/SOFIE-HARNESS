@@ -1211,11 +1211,20 @@
           "ci_manifest": "docs/evidence/test-runs/50099706261-ci.json",
           "report_sha256": "be1bed0e6be4a6a56b19920fbd12a97e55fda6b4b0afd413f600eb4277b65ba0",
           "scope": "Nine real Git snapshot context-selection tests and full regression; no production integration or token measurement."
+        },
+        {
+          "kind": "revision_context_native_retrieval",
+          "status": "CI_PENDING",
+          "files": [
+            "runtime/context_retrieval.py",
+            "sofie_context_controls.py"
+          ],
+          "note": "Revision-bound retrieval observations and invalidation, advisory native prompt with unchanged scope; paired fixed mock native retrieval runner, not inference."
         }
       ],
       "blockers": [
-        "Repository selection prototype passed offline CI; not wired into live context or native retrieval yet.",
-        "Native retained-image projection qualification, native compaction, overflow recovery and deployment-aware token accounting remain open. No new live mode authorized."
+        "Revision retrieval and native control runner CI pending; actual Docker execution NOT_RUN.",
+        "Native audited deduplication, compaction, overflow recovery and provider token measurement remain open. No live context mode authorized."
       ],
       "external_gate": null
     },
