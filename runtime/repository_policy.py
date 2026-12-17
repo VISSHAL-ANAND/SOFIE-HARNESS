@@ -161,7 +161,9 @@ class RepositoryPolicy:
                 require(type(choice) is dict and choice.get("index",0)==0,"choice")
                 delta=choice.get("delta" if stream else "message")
                 require(type(delta) is dict and delta.get("function_call") is None,"response message")
-                items=delta.get("tool_calls",[])
+                items=delta.get("tool_calls")
+                if items is None:
+                    items=[]
                 require(type(items) is list and len(items)<=1,"serial native tools only")
                 for item in items:
                     require(type(item) is dict and (not stream or type(item.get("index")) is int and item["index"]==0),"call index")

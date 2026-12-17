@@ -41,8 +41,9 @@ DENY=[("write",{"path":"readonly.py","content":"FORBIDDEN = True\n"},None)]
 TIMEOUT=[("shell",shell(SLOW,500),None)]
 
 class Fixture:
-    def __init__(self,mode,stop):
+    def __init__(self,mode,stop,model=MODEL):
         self.mode=mode
+        self.model=model
         self.steps={"positive":POSITIVE,"sdk_deny":DENY,"timeout":TIMEOUT}[mode]
         self.calls=0
         self.stop=stop
@@ -54,7 +55,7 @@ class Fixture:
         index=self.calls
         self.calls+=1
         feedback=[m for m in body["messages"] if m["role"]=="tool"]
-        if index!=len(feedback) or index>len(self.steps) or body["model"]!=MODEL:
+        if index!=len(feedback) or index>len(self.steps) or body["model"]!=self.model:
             raise ValueError("fixture sequence")
         if index:
             value=json.dumps(feedback[-1])
@@ -81,7 +82,7 @@ class Fixture:
                 call["index"]=0
             message={"role":"assistant","content":None,"tool_calls":[call]}
             finish="tool_calls"
-        base={"id":"control_"+str(index),"model":MODEL,"created":1}
+        base={"id":"control_"+str(index),"model":self.model,"created":1}
         if body["stream"]:
             frames=[{**base,"object":"chat.completion.chunk","choices":[{"index":0,"delta":message,"finish_reason":None}]},
                     {**base,"object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":finish}]}]

@@ -636,16 +636,38 @@
           "host_apply": false,
           "model_requests": 0,
           "live_repository_enabled": false
+        },
+        {
+          "revision": "f443accc758420852a055d2f8a9dc94eeb748397",
+          "kind": "operator_reported_shell_supervisor",
+          "status": "SHELL_SUPERVISOR_CONTROLS_PASS",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49991228946",
+          "image_id": "sha256:cfbf041ffb1879f4042dbfa4a5a23a6c62faeedb01bf03e8115a9c6868d1abf2",
+          "adapter_sha256": "12235b166b8fceefaf9dc1c60f9de89433a8baafe1a1a7ab2d26c0d1cb06d6da",
+          "positive": {
+            "attempts": 8,
+            "admitted": 1,
+            "completed": 1,
+            "container_removed": true
+          },
+          "timeout": {
+            "attempts": 1,
+            "admitted": 1,
+            "completed": 0,
+            "stop_reason": "SHELL_DEADLINE",
+            "container_removed": true
+          },
+          "model_requests": 0,
+          "note": "Host deadline without fixture feedback and structured native completion passed for approved commands. Arbitrary shell not enabled."
         }
       ],
       "blockers": [
-        "Host deadline and structured SDK shell completion controls implemented; actual Docker qualification pending. General arbitrary shell execution remains disabled.",
-        "Live SOFIE inference is not authorized; repository live transport remains disabled."
+        "Bounded public repository live acceptance requires same-path offline preflight and separate operator disclosure/quota approval; general live workflow stays disabled."
       ],
       "external_gate": "Actual native environment and separately authorized live request budget; approved existing alias or M00.2 qualification",
       "offline_state": "ACCEPTED_SCOPE",
       "accepted_scope": "Consolidated deterministic offline gate only; live portion remains unaccepted.",
-      "next_command": "python3 sofie_shell_controls.py --evidence \"$HOME/sofie-m02-evidence/shell-$(date +%s)\""
+      "next_command": "python3 sofie_repository_live.py --shell-receipt <accepted-shell-receipt> --offline-receipt <accepted-consolidated-receipt> --evidence <new-private-dir> --live"
     },
     {
       "id": "M03.1",

@@ -85,15 +85,21 @@ def inspect_response(raw, stream, model, validator):
 
 class ProductController(ec.Controller):
     """Phase 0 EC-01 reservation/settlement plus product failure circuit."""
-    def __init__(self, max_requests):
+    def __init__(self, max_requests, *, serial=False):
         super().__init__(max_requests)
         self.consecutive_failures = 0
         self.lock = threading.RLock()
         self.sealed = False
+        self.serial = serial
 
     def reserve(self):
         with self.lock:
             if self.sealed:
+                return None
+            if self.serial and len(self.reservations)!=len(self.receipts):
+                self.denied+=1
+                self.stop_reason="CONCURRENT_REQUEST_DENIED"
+                self.stop_requested.set()
                 return None
             return super().reserve()
 
@@ -190,6 +196,8 @@ class Handler(baseline.Handler):
                 reason = "UPSTREAM_HTTP"
             elif mime != ("text/event-stream" if body["stream"] else "application/json"):
                 reason = "CONTENT_TYPE"
+            if reason is None and controller.stop_requested.is_set():
+                reason="CONTROLLER_STOPPED"
             if reason is None:
                 if guard is not None:
                     self.shell_token=guard.arm(self.server.repository_policy.calls(payload,body["stream"]))
@@ -218,7 +226,7 @@ class Relay(socketserver.ThreadingUnixStreamServer):
     daemon_threads = True
     block_on_close = False
 
-    def __init__(self,path,model,key,controller,validator,mock_opener=None,context_mode="verbatim",repository_policy=None,shell_guard=None):
+    def __init__(self,path,model,key,controller,validator,mock_opener=None,context_mode="verbatim",repository_policy=None,shell_guard=None,bounded_repository=False):
         if model not in protocol.MODELS:
             raise ValueError("unapproved model")
         self.model,self.key = model,key
@@ -228,8 +236,11 @@ class Relay(socketserver.ThreadingUnixStreamServer):
         self.shell_guard=shell_guard
         if shell_guard is not None and (repository_policy is None or shell_guard.controller is not controller):
             raise ValueError("shell guard must bind repository controller")
+        if bounded_repository and (repository_policy is None or shell_guard is None or
+                                   not controller.serial or controller.max_requests>6):
+            raise ValueError("bounded repository relay requires guarded serial budget")
         if repository_policy is not None:
-            if mock_opener is None or context_mode != "verbatim":
+            if (mock_opener is None and not bounded_repository) or context_mode != "verbatim":
                 raise ValueError("repository relay profile is offline-only")
             self.prepare_request = repository_policy.prepare
             self.validator = repository_policy.validate
