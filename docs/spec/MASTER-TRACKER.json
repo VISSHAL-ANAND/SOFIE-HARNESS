@@ -834,7 +834,7 @@
       "depends_on": [
         "M03.1"
       ],
-      "state": "BLOCKED_OPERATOR",
+      "state": "IN_PROGRESS",
       "requirements_owned": [
         "RES-01"
       ],
@@ -878,13 +878,30 @@
           "total_tokens": 5741,
           "cleanup": "PASS",
           "note": "Second tool-history request accepted; original HTTP 500 not reproduced. Root cause unknown. No runtime changes or benchmark rerun authorized."
+        },
+        {
+          "kind": "operator_authorization",
+          "status": "AUTHORIZED_NOT_RUN",
+          "date": "2026-12-17",
+          "scope": "One fresh matched M03.2 pair, maximum 12 SOFIE Code requests, no automatic retries.",
+          "runner_revision": "66197cf3237daaa1e50b6c30f395301e69ca03a1",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50001203462",
+          "model": "sofie-code-0",
+          "per_arm_cap": 6,
+          "pair_cap": 12,
+          "order": [
+            "A",
+            "B"
+          ],
+          "reason": "Retain exact frozen order and conditions to investigate whether the previously incomplete pair can complete after successful two-request diagnostic. Not a replacement of failed evidence, not a statistical repeat campaign.",
+          "limitations": "Root cause of earlier HTTP 500 unknown. New interactive source disclosure still required. No authorization for any further pairs or diagnostic inference."
         }
       ],
       "blockers": [
-        "Diagnostic passed; original gateway error not reproduced, cause unknown. No runtime change justified.",
-        "One fresh complete matched pair requires explicit operator quota/disclosure approval; preserve both earlier attempts and diagnostic usage; stop if failure recurs."
+        "Fresh pair execution and independent evaluator results pending; stop on policy or transport failure. Original gateway failure root cause and deployment identity remain unknown."
       ],
-      "external_gate": "Separate benchmark quota approval; record deployment uncertainty"
+      "external_gate": "Separate benchmark quota approval; record deployment uncertainty",
+      "next_command": "python3 sofie_benchmark_live.py --readiness-receipt \"$HOME/sofie-m03-evidence/cli-1797491449/receipt.json\" --guarded-receipt \"$HOME/sofie-m03-evidence/guarded-1797492141/receipt.json\" --evidence \"$HOME/sofie-m03-evidence/live-pair-$(date +%s)\" --live"
     },
     {
       "id": "M03.3",
@@ -2711,6 +2728,10 @@
     {
       "date": "2026-12-17",
       "reason": "Record successful two-request diagnostic separately from incomplete pair; retain unresolved provider failure and require new authorization for full pair."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "Operator explicitly authorizes one fresh matched pair with at most 12 Code requests and no automatic retries. Retain incomplete trial and diagnostic evidence; frozen runtime/order unchanged."
     }
   ]
 }
