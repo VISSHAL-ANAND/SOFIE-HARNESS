@@ -4,13 +4,15 @@
 
 ## Start here
 
+- [Agent operating contract](AGENTS.md) and [engineering reference](CLAUDE.md) — concise repository-specific instructions.
+
 - [Master execution plan](docs/spec/MASTER-EXECUTION-PLAN.md) — fixed delivery sequence, scope, acceptance gates and resource policy.
 - [Master tracker](docs/spec/MASTER-TRACKER.json) — authoritative work-item status, evidence, dependencies, blockers and next action.
 - [Requirements and architecture](docs/spec/README.md) — 70 mandatory requirements and their original acceptance contracts.
 - [Repository engineering ledger](docs/phase-1/REPOSITORY-ENGINEERING-STATUS.md) — current repository foundation evidence.
 - [Bounded execution acceptance](https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/blob/verified-execution-v1/docs/phase-1/VERIFIED-EXECUTION-STATUS.md) — frozen W1–W6 evidence.
 
-The development baseline is a local preview, not a production release. The master tracker, not historical phase instructions, determines the next work item. M01 repository hardening is next; native general-purpose repository execution remains pending.
+The development baseline is a local preview, not a production release. The master tracker, not historical phase instructions, determines the next work item. M01 and M02 are accepted within their defined scopes. Consult the master tracker for the next item; unrestricted shell and general live repository execution remain disabled.
 
 ## Product scope
 
