@@ -31,7 +31,7 @@ from runtime import product_relay as relay
 from runtime.repository_policy import RepositoryPolicy
 from runtime.shell_guard import ShellGuard
 
-MODEL="sofie-think-0"
+MODEL="sofie-code-0"
 PUBLIC_URL="https://github.com/pypa/sampleproject.git"
 BASE_COMMIT="621e4974ca25ce531773def586ba3ed8e736b3fc"
 BASE_TREE="c7d439931f56fa21023a7a0e615b91f5699c1827"
@@ -255,7 +255,7 @@ def main():
                     print("Review the pinned public source and confirm authorized quota and disclosure.",flush=True)
                 grant=disclosure.authorize(base,MODEL,operation,present=present,
                                             confirm=lambda challenge:input("Type "+challenge+": "))
-                key=credential()
+                key=credential("SOFIE Code API key (memory only): ")
                 report["status"]="UNKNOWN"
                 live=report["checks"]["live"]={}
                 # Persist the attempt marker before any possible inference.

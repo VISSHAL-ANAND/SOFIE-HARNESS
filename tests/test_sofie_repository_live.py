@@ -31,6 +31,12 @@ class BoundedLiveTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.arguments("write",{"path":live.PROTECTED,"content":"bad"})
 
+    def test_explicit_code_model_pin(self):
+        self.assertEqual(live.MODEL,"sofie-code-0")
+        policy=live.BoundedPolicy([live.TARGET,live.PROTECTED],[live.TARGET],[live.COMMAND])
+        with self.assertRaisesRegex(ValueError,"model mismatch"):
+            policy.prepare(b"{}","sofie-think-0")
+
     def test_serial_request_budget(self):
         c=relay.ProductController(6,serial=True)
         self.assertEqual(c.reserve(),1)

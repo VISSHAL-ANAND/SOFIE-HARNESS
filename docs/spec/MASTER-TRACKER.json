@@ -659,10 +659,56 @@
           },
           "model_requests": 0,
           "note": "Host deadline without fixture feedback and structured native completion passed for approved commands. Arbitrary shell not enabled."
+        },
+        {
+          "revision": "b3be34aaa97a4397670635ca90a7fa1677cdaca9",
+          "kind": "operator_reported_live_preflight",
+          "status": "UNKNOWN",
+          "path": "/home/visshal/sofie-m02-evidence/live-1797489157/receipt.json",
+          "model": "sofie-think-0",
+          "actual_upstream_attempts": 0,
+          "positive": "PASS",
+          "negative": "FAIL",
+          "reason": "Explicit source disclosure approval required."
+        },
+        {
+          "revision": "b3be34aaa97a4397670635ca90a7fa1677cdaca9",
+          "kind": "operator_reported_live_attempt",
+          "status": "UNKNOWN",
+          "path": "/home/visshal/sofie-m02-evidence/live-1797489458/receipt.json",
+          "model": "sofie-think-0",
+          "actual_upstream_attempts": 2,
+          "accepted": 0,
+          "transport_errors": 2,
+          "stop_reason": "REPEATED_UPSTREAM_FAILURE",
+          "usage": null,
+          "positive": "PASS",
+          "negative": "FAIL",
+          "cleanup": "UNCONFIRMED",
+          "note": "Operator direct HTTPS diagnostic subsequently showed DNS failure; later diagnostic reached HTTP 401 without credentials. No inference receipt establishes token usage."
+        },
+        {
+          "revision": "b3be34aaa97a4397670635ca90a7fa1677cdaca9",
+          "kind": "operator_reported_live_attempt",
+          "status": "UNKNOWN",
+          "path": "/home/visshal/sofie-m02-evidence/live-1797489957/receipt.json",
+          "model": "sofie-think-0",
+          "actual_upstream_attempts": 1,
+          "accepted": 1,
+          "http_status": 200,
+          "elapsed_ms": 31041.37,
+          "finish_reason": "stop",
+          "tool_calls": 0,
+          "usage": null,
+          "positive": "PASS",
+          "negative": "FAIL",
+          "cleanup": "UNCONFIRMED",
+          "note": "Source disclosure authorized; model returned no native tool call; no live candidate accepted. Cause not established. Operator confirms separate SOFIE Code and Think keys available; pin Code for next separately authorized attempt, same task and budget, no automatic fallback."
         }
       ],
       "blockers": [
-        "Bounded public repository live acceptance requires same-path offline preflight and separate operator disclosure/quota approval; general live workflow stays disabled."
+        "Previous live attempts remain UNKNOWN; Think returned no tool call after connectivity recovered. Verify cleanup of earlier workers and volumes before another live run.",
+        "SOFIE Code pinned for one separately authorized attempt; same-path offline preflight and model-specific disclosure/quota approval required. General live workflow remains disabled."
       ],
       "external_gate": "Actual native environment and separately authorized live request budget; approved existing alias or M00.2 qualification",
       "offline_state": "ACCEPTED_SCOPE",
