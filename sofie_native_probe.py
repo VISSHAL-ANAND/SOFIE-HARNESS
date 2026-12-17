@@ -212,7 +212,7 @@ def main():
         receipt["derived_image_id"]=derived
         receipt["derived_isolation"]=qualify(derived,runtime=True)
         receipt["search_dependency"]=worker(derived,["python3","-c",SEARCH_CONTROL])
-        if receipt["search_dependency"]["version"]!="ripgrep "+RG_VERSION:
+        if receipt["search_dependency"]["version"].split()[:2]!=["ripgrep",RG_VERSION]:
             raise RuntimeError("wrong ripgrep version")
         if "rg_binary_sha256" in receipt and receipt["search_dependency"]["binary_sha256"]!=receipt["rg_binary_sha256"]:
             raise RuntimeError("ripgrep binary hash mismatch")
