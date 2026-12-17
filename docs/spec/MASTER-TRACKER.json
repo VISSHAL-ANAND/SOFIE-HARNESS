@@ -1175,11 +1175,17 @@
           "ci_manifest": "docs/evidence/test-runs/50098068810-ci.json",
           "report_sha256": "0c7d840ed4b379d3e824dc68611d8700e1e0fd905fd10624eed9e0937c739865",
           "scope": "Seven context audit tests, existing regression suite; no live token measurements."
+        },
+        {
+          "kind": "repository_context_selection",
+          "status": "CI_PENDING",
+          "path": "runtime/context_selection.py",
+          "note": "Private snapshot-bound whole-file hints, explicit mandatory scope, Python static import closure, deterministic path/symbol ranking, exact deferred retrieval, conservative uncertainty fallback; no provider inference or permission changes."
         }
       ],
       "blockers": [
-        "Audited duplicate-read slice passed offline CI; native retained-image projection qualification pending.",
-        "Task-aware source selection, native compaction, overflow recovery and deployment-aware token accounting remain open. No new live context mode authorized."
+        "Repository context selection offline CI pending; no live integration.",
+        "Native retained-image projection, native compaction, overflow recovery and deployment-aware token measurement remain open."
       ],
       "external_gate": null
     },
