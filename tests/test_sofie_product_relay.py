@@ -87,6 +87,32 @@ class ProductRelayTests(unittest.TestCase):
         self.assertFalse(c.stop_requested.is_set())
         self.assertEqual(c.consecutive_failures,1)
 
+    def test_late_disconnect_during_headers(self):
+        from unittest.mock import Mock
+        for token in (None,"fixture-token"):
+            for exc in (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):
+                with self.subTest(token=bool(token),error=exc.__name__):
+                    h=object.__new__(relay.Handler)
+                    h.shell_token=token
+                    h.close_connection=False
+                    h.send_response=Mock()
+                    h.send_header=Mock()
+                    h.end_headers=Mock(side_effect=exc("closed socket"))
+                    h.wfile=Mock()
+                    h.answer(502,b"{}")
+                    self.assertTrue(h.close_connection)
+                    h.end_headers.assert_called_once()
+                    h.wfile.write.assert_not_called()
+
+    def test_unexpected_header_error_propagates(self):
+        from unittest.mock import Mock
+        h=object.__new__(relay.Handler)
+        h.send_response=Mock()
+        h.send_header=Mock()
+        h.end_headers=Mock(side_effect=ValueError("fixture bug"))
+        with self.assertRaises(ValueError):
+            h.answer(502,b"{}")
+
 
 if __name__=="__main__":
     unittest.main()

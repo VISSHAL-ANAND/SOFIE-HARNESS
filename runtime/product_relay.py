@@ -195,19 +195,23 @@ class ProductController(ec.Controller):
 
 class Handler(baseline.Handler):
     def answer(self,status,payload,content_type="application/json"):
-        token=getattr(self,"shell_token",None)
-        if not token:
-            return super().answer(status,payload,content_type)
-        self.send_response(status)
-        self.send_header("Content-Type",content_type)
-        self.send_header("Content-Length",str(len(payload)))
-        self.send_header("Connection","close")
-        self.send_header("X-Sofie-Shell-Token",token)
-        self.end_headers()
+        # Late settlement may outlive the native worker's socket.
         try:
-            self.wfile.write(payload)
-        except OSError:
-            pass
+            token=getattr(self,"shell_token",None)
+            if not token:
+                return super().answer(status,payload,content_type)
+            self.send_response(status)
+            self.send_header("Content-Type",content_type)
+            self.send_header("Content-Length",str(len(payload)))
+            self.send_header("Connection","close")
+            self.send_header("X-Sofie-Shell-Token",token)
+            self.end_headers()
+            try:
+                self.wfile.write(payload)
+            except OSError:
+                pass
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):
+            self.close_connection=True
 
     def local_reject(self, status, label):
         self.answer(status, json.dumps({"error":{"message":label}}).encode())

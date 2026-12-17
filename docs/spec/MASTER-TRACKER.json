@@ -1078,14 +1078,25 @@
           "ci_manifest": "docs/evidence/test-runs/50092739488-ci.json",
           "report_sha256": "2ad09025e5b120f43f4174be81e8dc30bd0542a93da5d1fa196c961b04799894",
           "scope": "Retained-image native qualification runner receipt predicate and profile tests; actual local Docker controls NOT_RUN."
+        },
+        {
+          "kind": "operator_reported_native_controls",
+          "status": "M04_NATIVE_RESOURCE_CONTROLS_PASS",
+          "revision": "c1cd2a1d225b224e2b169f779b24f3d7239ccdc8",
+          "github_evidence": "docs/evidence/m04-native-resource-controls.json",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50092739488",
+          "controls": 4,
+          "passed": 4,
+          "actual_upstream_attempts": 0,
+          "cleanup": "PASS",
+          "note": "Deadline late settlement observed; BrokenPipeError after closed worker socket. Narrow disconnect handling patch CI pending."
         }
       ],
       "blockers": [
-        "Actual retained-image Docker controls required: normal, step, tool and held-response deadline; runner CI passed.",
-        "Production resource profile remains offline-only; hard provider token constraint and child dispatch unqualified."
+        "Late disconnect handling regression CI pending; four actual native mock controls passed.",
+        "Live profile disabled; provider hard token constraint unqualified; child dispatch deferred."
       ],
-      "external_gate": null,
-      "next_command": "python3 sofie_resource_controls.py --evidence \"$HOME/sofie-m04-evidence/native-resources-$(date +%s)\""
+      "external_gate": null
     },
     {
       "id": "M04.2",

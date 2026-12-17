@@ -1,0 +1,148 @@
+{
+  "schema": "m04-native-resource-controls-summary/v1",
+  "status": "M04_NATIVE_RESOURCE_CONTROLS_PASS",
+  "provenance": "Operator-supplied terminal output; original local receipt bytes not independently read.",
+  "revision": "c1cd2a1d225b224e2b169f779b24f3d7239ccdc8",
+  "tree": "ec169b47478fd1110679c831ad105cedff5851ce",
+  "tracked_tree_clean": true,
+  "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50092739488",
+  "runner_sha256": "797160e2f3cf233d4d312cd659b77b0ce12640726d3fe35f22d0be16e893d0f8",
+  "runtime_image": "sha256:2053673860dcda55e23245c21772a6479e8d1342b3f9e7ab85b2ceb50f11c785",
+  "command": "python3 sofie_resource_controls.py --evidence \"$HOME/sofie-m04-evidence/native-resources-$(date +%s)\"",
+  "model_inference": false,
+  "actual_upstream_attempts": 0,
+  "controls": [
+    {
+      "control": "normal",
+      "status": "PASS",
+      "mode": "MOCK",
+      "limits": {
+        "model_steps": 4,
+        "tool_slots": 3,
+        "elapsed_ms": 120000,
+        "hard_provider_tokens": null
+      },
+      "request_cap": 4,
+      "attempts": 4,
+      "settled": 4,
+      "in_flight": 0,
+      "accepted": 4,
+      "denied": 0,
+      "response_rejected": 0,
+      "tool_slots_admitted": 3,
+      "worker_exit": 0,
+      "stop_reason": null,
+      "elapsed_ms": 4880.28,
+      "candidate_exported": true,
+      "runtime_receipt_sha256": "abd2dca959f886a6e41e926ab75f254fe760e294af7581fc7c69bc2d185891e8",
+      "container_removed": true,
+      "container_absent": true,
+      "actual_upstream_attempts": 0
+    },
+    {
+      "control": "step",
+      "status": "PASS",
+      "mode": "MOCK",
+      "limits": {
+        "model_steps": 2,
+        "tool_slots": 8,
+        "elapsed_ms": 120000,
+        "hard_provider_tokens": null
+      },
+      "request_cap": 8,
+      "attempts": 2,
+      "settled": 2,
+      "in_flight": 0,
+      "accepted": 2,
+      "denied": 1,
+      "response_rejected": 0,
+      "tool_slots_admitted": 2,
+      "worker_exit": 143,
+      "stop_reason": "MODEL_STEP_BUDGET_EXHAUSTED",
+      "elapsed_ms": 3889.53,
+      "candidate_exported": false,
+      "runtime_receipt_sha256": "47bb657f16b74133094b8af494f7ec95c8fff18ab8f938c1c0782a3f513fc6f5",
+      "container_removed": true,
+      "container_absent": true,
+      "actual_upstream_attempts": 0
+    },
+    {
+      "control": "tool",
+      "status": "PASS",
+      "mode": "MOCK",
+      "limits": {
+        "model_steps": 8,
+        "tool_slots": 1,
+        "elapsed_ms": 120000,
+        "hard_provider_tokens": null
+      },
+      "request_cap": 8,
+      "attempts": 2,
+      "settled": 2,
+      "in_flight": 0,
+      "accepted": 1,
+      "denied": 0,
+      "response_rejected": 1,
+      "tool_slots_admitted": 1,
+      "worker_exit": 143,
+      "stop_reason": "TOOL_SLOT_BUDGET_EXHAUSTED",
+      "elapsed_ms": 3911.37,
+      "candidate_exported": false,
+      "runtime_receipt_sha256": "5c43e2dac4091c8778e6c594933ca1e86b390cd0f16ff5391636d16e4b9299c7",
+      "container_removed": true,
+      "container_absent": true,
+      "actual_upstream_attempts": 0
+    },
+    {
+      "control": "deadline",
+      "status": "PASS",
+      "mode": "MOCK",
+      "limits": {
+        "model_steps": 8,
+        "tool_slots": 8,
+        "elapsed_ms": 30000,
+        "hard_provider_tokens": null
+      },
+      "request_cap": 8,
+      "attempts": 1,
+      "settled": 0,
+      "in_flight": 1,
+      "accepted": 0,
+      "denied": 0,
+      "response_rejected": 0,
+      "tool_slots_admitted": 0,
+      "worker_exit": 143,
+      "stop_reason": "RESOURCE_DEADLINE",
+      "elapsed_ms": 30613.69,
+      "candidate_exported": false,
+      "runtime_receipt_sha256": "861766955a621ab2478c8913913ccdc713ffa147bd7203e72b521568e515b255",
+      "container_removed": true,
+      "container_absent": true,
+      "actual_upstream_attempts": 0
+    }
+  ],
+  "normal": {
+    "native_tool_calls": 3,
+    "protected_preserved": true,
+    "fixture_marker_correct": true
+  },
+  "deadline": {
+    "held_at_worker_cleanup": true,
+    "fixture_finished": true,
+    "after_fixture_release": {
+      "attempts": 1,
+      "settled": 1,
+      "in_flight": 0,
+      "accepted": 0,
+      "transport_errors": 1,
+      "stop_reason": "RESOURCE_DEADLINE",
+      "elapsed_ms": 30507.53
+    }
+  },
+  "observed_issue": "BrokenPipeError during late error header delivery after worker shutdown. Mock request eventually settled; no candidate export or extra inference.",
+  "limitations": [
+    "Mock only; live resource profile and child dispatch disabled.",
+    "Cleanup may extend beyond admission deadline; hard provider token constraint unqualified.",
+    "Original local receipt hashes transcribed, not independently checked."
+  ]
+}
