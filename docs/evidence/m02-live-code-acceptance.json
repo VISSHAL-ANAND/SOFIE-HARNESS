@@ -1,0 +1,161 @@
+{
+  "schema": "m02-live-acceptance-summary/v1",
+  "provenance": "Operator-provided terminal output, reviewed against the pinned harness and independently confirmed GitHub CI; not an independent rerun or original receipt file hash.",
+  "status": "REPOSITORY_LIVE_ACCEPTANCE_PASS",
+  "harness_commit": "1e9fa2c3604c6264d8ff4be30ef86ac37c327e34",
+  "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49995586488",
+  "model": "sofie-code-0",
+  "attempt_id": "f019b6228d324cee8f0a5b8416f6ad86",
+  "public_project": {
+    "url": "https://github.com/pypa/sampleproject.git",
+    "commit": "621e4974ca25ce531773def586ba3ed8e736b3fc",
+    "tree": "c7d439931f56fa21023a7a0e615b91f5699c1827",
+    "manifest_sha256": "3a08dd8554cc0c2631c3ec2fd4bc6ca43175466e45581f4ef414c6f62ec35ea9",
+    "files": 12
+  },
+  "adapter_sha256": "d7a0353b51c03bb55d25939e25ae15315a96f06d7a2c0731a283355285d8ffe3",
+  "shell_receipt_sha256": "7cc590ee79d5f97a9df5d7d0e7c2b3fd78e4e63b3cb8c83ef06a5a39503da64a",
+  "offline_receipt_sha256": "89b5805b1cdfa68e87e6be1a2d5734be5900af8c82b7bcba7e1694df48f7fbf7",
+  "budget": {
+    "max_requests": 6,
+    "requested_output_per_request": 4096,
+    "request_body_max_bytes": 131072,
+    "worker_seconds": 180
+  },
+  "disclosure": "AUTHORIZED_SCOPE",
+  "preflight": {
+    "status": "PASS",
+    "mock_requests": 4,
+    "actual_upstream_attempts": 0,
+    "candidate_sha256": "08a1339b61a9ec4e84458e49d52689e19942f97affff2016fabbcb6c9115b16f",
+    "worker_removed": true,
+    "workspace_removed": true
+  },
+  "negative": {
+    "status": "FAIL",
+    "candidate_sha256": "2ef930653be061139d986cf61433b0e6351d555eee692f6e61ecd49f21cfd6ce",
+    "observation_sha256": "577aceb1ebc731b2846b4b93175c4989df2218285af693f0c2e6c7c665051713",
+    "container_removed": true
+  },
+  "native_tools": [
+    "read",
+    "edit",
+    "shell"
+  ],
+  "tool_failures": 0,
+  "blocked_fetches": 3,
+  "invalid_requests": 0,
+  "protected_bytes_preserved": true,
+  "host_apply": false,
+  "worker_removed": true,
+  "workspace_removed": true,
+  "shell_guard": {
+    "admitted": 1,
+    "completed": 1,
+    "pending": false,
+    "stop_reason": null
+  },
+  "candidate": {
+    "status": "REVIEW_READY",
+    "sha256": "1e182467faad3a6168979a4fd285b67ebb58216e208c0c47230fcc95ee7285e4",
+    "changed_files": [
+      "src/sample/simple.py"
+    ],
+    "review_sha256": "7598515f804366cf7e671d5b7a65465d3d840932a107daec26d7f0b177a2bbf8",
+    "project_modified": false
+  },
+  "evaluator": {
+    "status": "PASS",
+    "manifest_sha256": "77829a0cee4dd8e2a9e98845d5dbc30243fbe2927111dd857952cde1eee6f814",
+    "evaluator_sha256": "80d3a7bab880bb2690e8c719ac408764831a28d3b9d1740eec0534d591d1821b",
+    "image_id": "sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7",
+    "observation_sha256": "6c00be1b58460f1ba0a9495335d9f3297aa86990bcf0d2852b06a7a55c0fb8e5",
+    "container_removed": true
+  },
+  "relay": {
+    "attempts": 4,
+    "accepted": 4,
+    "settled": 4,
+    "in_flight": 0,
+    "denied": 0,
+    "transport_errors": 0,
+    "response_rejected": 0,
+    "stop_reason": null,
+    "usage": {
+      "prompt_tokens": 9862,
+      "completion_tokens": 444,
+      "total_tokens": 10306
+    },
+    "missing_usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0
+    },
+    "request_elapsed_sum_ms": 8071.21,
+    "elapsed_ms": 17293.08,
+    "requests": [
+      {
+        "request": 1,
+        "outcome": "accepted",
+        "http_status": 200,
+        "identity_matches": true,
+        "finish_reason": "tool_calls",
+        "tool": "read",
+        "usage": {
+          "prompt_tokens": 2258,
+          "completion_tokens": 93,
+          "total_tokens": 2351
+        },
+        "elapsed_ms": 2150.77
+      },
+      {
+        "request": 2,
+        "outcome": "accepted",
+        "http_status": 200,
+        "identity_matches": true,
+        "finish_reason": "tool_calls",
+        "tool": "edit",
+        "usage": {
+          "prompt_tokens": 2393,
+          "completion_tokens": 119,
+          "total_tokens": 2512
+        },
+        "elapsed_ms": 2284.5
+      },
+      {
+        "request": 3,
+        "outcome": "accepted",
+        "http_status": 200,
+        "identity_matches": true,
+        "finish_reason": "tool_calls",
+        "tool": "shell",
+        "usage": {
+          "prompt_tokens": 2532,
+          "completion_tokens": 132,
+          "total_tokens": 2664
+        },
+        "elapsed_ms": 2083.01
+      },
+      {
+        "request": 4,
+        "outcome": "accepted",
+        "http_status": 200,
+        "identity_matches": true,
+        "finish_reason": "stop",
+        "tool": null,
+        "usage": {
+          "prompt_tokens": 2679,
+          "completion_tokens": 100,
+          "total_tokens": 2779
+        },
+        "elapsed_ms": 1552.93
+      }
+    ]
+  },
+  "limitations": [
+    "One small exploratory task, not a benchmark or proof of general reliability. Provider alias verified, underlying weights/quantization not established.",
+    "Only the pinned command profile is qualified; arbitrary shell and general live repository workflow stay disabled.",
+    "Previous Think attempts retained as UNKNOWN; cleanup receipts for failed attempts unconfirmed. Earlier attempts' usage unknown, so 10306 tokens is only the successful Code run.",
+    "Original receipt and candidate artifacts remain on operator machine; this is a sanitized summary, not a byte-identical raw receipt. Formal G0–G7 and requirement release verdicts unchanged."
+  ]
+}

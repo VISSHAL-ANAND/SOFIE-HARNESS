@@ -7,8 +7,8 @@
   "status_authority": "This file; update with evidence at end of every work session",
   "current_branch": "repository-engineering-v1",
   "base_code": "a46857531cb5c0b0de1d1f626afdba66a8bee204",
-  "next_ready": "M02.6",
-  "current_gate": "M02",
+  "next_ready": "M03.1",
+  "current_gate": "M03",
   "status_legend": {
     "READY": "eligible after plan approval",
     "READY_PARALLEL": "non-live parallel work eligible after approval",
@@ -50,6 +50,14 @@
       "revision": "a4f3ad54610b92d832bb76cf547e5cf667cd3394",
       "basis": "Four sequential M01 work items accepted; 139/139 CI and real plus exact-limit repository capture/publication/reload; over-limit rejected; no inference",
       "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49769348087",
+      "ledger": "../phase-1/REPOSITORY-ENGINEERING-STATUS.md"
+    },
+    {
+      "id": "M02",
+      "status": "ACCEPTED_SCOPE",
+      "revision": "1e9fa2c3604c6264d8ff4be30ef86ac37c327e34",
+      "basis": "M02.1–6 scoped gates accepted; offline integration and separately authorized Code live public task passed independent functional verifier; 4 requests, 10306 provider-reported tokens; no host apply.",
+      "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49995586488",
       "ledger": "../phase-1/REPOSITORY-ENGINEERING-STATUS.md"
     }
   ],
@@ -592,7 +600,7 @@
       "depends_on": [
         "M02.5"
       ],
-      "state": "BLOCKED_OPERATOR",
+      "state": "ACCEPTED_SCOPE",
       "requirements_owned": [],
       "legacy_tasks_owned": [
         "F1.6"
@@ -704,16 +712,38 @@
           "negative": "FAIL",
           "cleanup": "UNCONFIRMED",
           "note": "Source disclosure authorized; model returned no native tool call; no live candidate accepted. Cause not established. Operator confirms separate SOFIE Code and Think keys available; pin Code for next separately authorized attempt, same task and budget, no automatic fallback."
+        },
+        {
+          "revision": "1e9fa2c3604c6264d8ff4be30ef86ac37c327e34",
+          "kind": "operator_reported_live_acceptance",
+          "status": "REPOSITORY_LIVE_ACCEPTANCE_PASS",
+          "path": "/home/visshal/sofie-m02-evidence/live-code-1797490370/receipt.json",
+          "github_evidence": "docs/evidence/m02-live-code-acceptance.json",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/49995586488",
+          "model": "sofie-code-0",
+          "attempt_id": "f019b6228d324cee8f0a5b8416f6ad86",
+          "actual_upstream_attempts": 4,
+          "accepted": 4,
+          "usage": {
+            "prompt_tokens": 9862,
+            "completion_tokens": 444,
+            "total_tokens": 10306
+          },
+          "request_elapsed_sum_ms": 8071.21,
+          "elapsed_ms": 17293.08,
+          "positive": "PASS",
+          "negative": "FAIL",
+          "candidate_sha256": "1e182467faad3a6168979a4fd285b67ebb58216e208c0c47230fcc95ee7285e4",
+          "evaluator": "PASS",
+          "cleanup": "PASS",
+          "host_apply": false,
+          "provenance": "Operator-provided terminal output, reviewed against the pinned harness and independently confirmed GitHub CI; not an independent rerun or original receipt file hash."
         }
       ],
-      "blockers": [
-        "Previous live attempts remain UNKNOWN; Think returned no tool call after connectivity recovered. Verify cleanup of earlier workers and volumes before another live run.",
-        "SOFIE Code pinned for one separately authorized attempt; same-path offline preflight and model-specific disclosure/quota approval required. General live workflow remains disabled."
-      ],
-      "external_gate": "Actual native environment and separately authorized live request budget; approved existing alias or M00.2 qualification",
+      "blockers": [],
+      "external_gate": null,
       "offline_state": "ACCEPTED_SCOPE",
-      "accepted_scope": "Consolidated deterministic offline gate only; live portion remains unaccepted.",
-      "next_command": "python3 sofie_repository_live.py --shell-receipt <accepted-shell-receipt> --offline-receipt <accepted-consolidated-receipt> --evidence <new-private-dir> --live"
+      "accepted_scope": "Consolidated credential-free repository gate and one independently verified bounded public repository task with sofie-code-0, exact approved command and complete provider-reported usage. General live workflow and arbitrary shell not accepted; prior failed attempts retained."
     },
     {
       "id": "M03.1",
@@ -721,7 +751,7 @@
       "depends_on": [
         "M02.6"
       ],
-      "state": "PENDING",
+      "state": "READY",
       "requirements_owned": [],
       "legacy_tasks_owned": [],
       "evidence": [],
@@ -2550,6 +2580,10 @@
     {
       "date": "2026-12-16",
       "reason": "M01 sprint closed: 117 -> 127 -> 135 -> 139 passing tests, exact 10,000 files/64 MiB and real source resource measurements. M02.1 READY, not started. No roadmap revision."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "M02 closed within scope; record successful Code smoke and preserve prior Think outcomes. M03.1 READY, not started. Formal release gates unchanged."
     }
   ]
 }
