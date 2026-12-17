@@ -42,6 +42,8 @@ def bounded(argv, *, seconds, limit=65536, stop_event=None):
                     data.extend(chunk)
                     if len(data) > limit:
                         raise ControlStop("OUTPUT_LIMIT", data.decode("utf-8", errors="replace")[-4000:])
+                if stop_event is not None and stop_event.is_set():
+                    raise ControlStop("POLICY_STOP", data.decode("utf-8", errors="replace")[-4000:])
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise ControlStop("DEADLINE", data.decode("utf-8", errors="replace")[-4000:])
@@ -49,6 +51,8 @@ def bounded(argv, *, seconds, limit=65536, stop_event=None):
                     rc = proc.wait(timeout=remaining)
                 except subprocess.TimeoutExpired as exc:
                     raise ControlStop("DEADLINE", data.decode("utf-8", errors="replace")[-4000:]) from exc
+                if stop_event is not None and stop_event.is_set():
+                    raise ControlStop("POLICY_STOP", data.decode("utf-8", errors="replace")[-4000:])
                 return rc, data.decode("utf-8", errors="replace")
         finally:
             if proc.poll() is None:

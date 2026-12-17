@@ -112,7 +112,11 @@ def control(image,mode,adapter):
             thread=threading.Thread(target=server.serve_forever,daemon=True)
             thread.start()
             try:
-                result=worker(image,["bun","-e",adapter,mode],seconds=90,
+                # Bind the fixed test mode in source; bun eval argv differs by version.
+                source=adapter.replace("const mode=process.argv[2]", "const mode="+json.dumps(mode), 1)
+                if source==adapter:
+                    raise RuntimeError("adapter mode binding failed")
+                result=worker(image,["bun","-e",source],seconds=90,
                               relay_dir=tmp,stop_event=stop,
                               expected_stop="POLICY_STOP" if mode=="timeout" else None)
             finally:
