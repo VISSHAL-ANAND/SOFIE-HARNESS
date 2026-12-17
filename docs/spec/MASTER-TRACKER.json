@@ -1048,10 +1048,41 @@
           "status": "IMPLEMENTED_NOT_RUN",
           "path": "sofie_resource_controls.py",
           "note": "Four credential-free retained-image controls: normal, model-step exhaustion, tool-slot exhaustion and held mock response deadline. No automatic image pull, no live profile, no model calls."
+        },
+        {
+          "kind": "offline_ci_per_case",
+          "revision": "530e4e17a12bbe2c7501e72e595283f9ed70de6e",
+          "status": "PASS",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50092223083",
+          "tests": 219,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "actual_upstream_attempts": 0,
+          "report": "docs/evidence/test-runs/50092223083.json",
+          "ci_manifest": "docs/evidence/test-runs/50092223083-ci.json",
+          "report_sha256": "c834ed28d8546a5ce4422e71b906654c45cc02d581bf11533fb4fc7d0edd1d56",
+          "scope": "Bookkeeping revision CI; same 219-test suite."
+        },
+        {
+          "kind": "offline_ci_per_case",
+          "revision": "c1cd2a1d225b224e2b169f779b24f3d7239ccdc8",
+          "status": "PASS",
+          "ci": "https://github.com/VISSHAL-ANAND/SOFIE-HARNESS/actions/runs/50092739488",
+          "tests": 221,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "actual_upstream_attempts": 0,
+          "report": "docs/evidence/test-runs/50092739488.json",
+          "ci_manifest": "docs/evidence/test-runs/50092739488-ci.json",
+          "report_sha256": "2ad09025e5b120f43f4174be81e8dc30bd0542a93da5d1fa196c961b04799894",
+          "scope": "Retained-image native qualification runner receipt predicate and profile tests; actual local Docker controls NOT_RUN."
         }
       ],
       "blockers": [
-        "New runner CI and actual retained native Docker controls pending. No production resource profile or live child dispatch; hard provider token budget unqualified."
+        "Actual retained-image Docker controls required: normal, step, tool and held-response deadline; runner CI passed.",
+        "Production resource profile remains offline-only; hard provider token constraint and child dispatch unqualified."
       ],
       "external_gate": null,
       "next_command": "python3 sofie_resource_controls.py --evidence \"$HOME/sofie-m04-evidence/native-resources-$(date +%s)\""
@@ -2873,6 +2904,10 @@
     {
       "date": "2026-12-17",
       "reason": "Durable resource profile and auxiliary accounting passed 219/219 CI tests. Archived both intervening bookkeeping and implementation runs with verified per-case report hashes. Actual isolated native qualification remains."
+    },
+    {
+      "date": "2026-12-17",
+      "reason": "Native resource control runner CI PASS 221/221; full per-case archives and hashes retained. Operator local Docker qualification pending; no further model requests."
     }
   ]
 }
